@@ -18,10 +18,11 @@ import {
   stagedFiles,
   statusSnapshot,
 } from "./git.ts";
-import { createPr, githubInfo, prBody, prTitle, pushBranch, type GithubInfo } from "./github.ts";
+import { createPr, githubInfo, postReview, prBody, prTitle, pushBranch, type GithubInfo } from "./github.ts";
 import { runGrok } from "./grok.ts";
 import { RULES, redactText, riskOf, ruleById, scan, secretLiterals } from "./rules.ts";
-import { applyTemplate, oracleTest } from "./templates.ts";
+import { describeAttack, probe } from "./proof.ts";
+import { applyPlanted, applyTemplate, oracleTest } from "./templates.ts";
 import { rescan, runSuite, runTestFile, runTypecheck } from "./verify.ts";
 import type { Config } from "./config.ts";
 import type {
@@ -31,7 +32,9 @@ import type {
   EngineEventInput,
   EvidenceCard,
   Finding,
+  ExploitProof,
   FixSource,
+  ProbeResult,
   Rule,
   RuleId,
   RunSummary,
@@ -42,6 +45,8 @@ export interface EngineRunOptions {
   grok: boolean;
   pr: boolean;
   only?: RuleId[];
+  // Demo switch: first try one deliberately wrong, clearly labelled patch, to show a rejection.
+  sabotage?: boolean;
 }
 
 class Rejected extends Error {}
@@ -56,6 +61,7 @@ interface Verified {
   typecheck: CheckResult;
   rescan: CheckResult;
   oracle?: TestReport;
+  proof?: ExploitProof;
 }
 
 interface FixOutcome {
@@ -91,6 +97,7 @@ export class Engine extends EventEmitter {
   private worktrees: string[] = [];
   private workRoot = "";
   private aborted = false;
+  private sabotage = false;
 
   constructor(config: Config) {
     super();
@@ -139,6 +146,7 @@ export class Engine extends EventEmitter {
     const repo = this.config.target;
     const summary: RunSummary = { ok: false, findings: 0, fixed: 0, failed: 0, riskBefore: 0, riskAfter: 0, durationMs: 0 };
     const useGrok = opts.grok && this.config.grok.enabled;
+    this.sabotage = opts.sabotage === true;
     this.send({ type: "run.start", repo: basename(repo), grok: useGrok, pr: opts.pr });
 
     try {
@@ -265,6 +273,13 @@ export class Engine extends EventEmitter {
         const pr = await createPr(intDir, gh, branch, prTitle(cards), body);
         summary.prUrl = pr.url;
         this.send({ type: "pr.created", url: pr.url, number: pr.number, branch });
+        // Line comments are a nicety: the PR stands without them.
+        try {
+          const n = await postReview(intDir, gh, pr.number, cards, this.config.productName);
+          if (n) this.send({ type: "log", level: "info", message: `Posted ${n} review comment${n === 1 ? "" : "s"} on the changed lines of PR #${pr.number}.` });
+        } catch (err) {
+          this.send({ type: "log", level: "warn", message: redactText(err instanceof Error ? err.message : String(err)) });
+        }
       }
       summary.ok = summary.failed === 0 && suite.ok && typecheck.ok;
       return summary;
@@ -302,6 +317,7 @@ export class Engine extends EventEmitter {
     const started = Date.now();
     this.send({ type: "fix.start", findingId: f.id });
     const plan: { source: FixSource; attempt: number }[] = [];
+    if (this.sabotage && f.ruleId === "sql-injection") plan.push({ source: "planted", attempt: 1 });
     if (useGrok) for (let i = 1; i <= 1 + this.config.grok.retries; i++) plan.push({ source: "grok", attempt: i });
     plan.push({ source: "template", attempt: 1 });
 
@@ -319,10 +335,14 @@ export class Engine extends EventEmitter {
           if ((await statusSnapshot(this.config.target)) !== repoStatus) {
             throw new Rejected("the real repository changed while Grok was running; work outside the worktree is not allowed");
           }
+        } else if (source === "planted") {
+          applyPlanted(dir, f, this.config);
         } else {
           applyTemplate(dir, f, this.config);
         }
         const v = await this.verify(dir, f, rule, source);
+        // Defence in depth: a planted patch must never reach a commit, whatever the checks say.
+        if (source === "planted") throw new Rejected("planted patches are never accepted");
         attempts.push({ source, attempt, ok: true, ms: Date.now() - t });
         const card: EvidenceCard = {
           findingId: f.id,
@@ -345,6 +365,7 @@ export class Engine extends EventEmitter {
           typecheck: v.typecheck,
           rescan: v.rescan,
           oracle: v.oracle,
+          proof: v.proof,
           risk: { before: rule.weight, after: rule.residualWeight },
           residualNote: rule.residualNote,
           durationMs: Date.now() - started,
@@ -355,7 +376,8 @@ export class Engine extends EventEmitter {
         const reason = redactText(err instanceof Error ? err.message : String(err));
         attempts.push({ source, attempt, ok: false, reason, ms: Date.now() - t });
         this.send({ type: "fix.reject", findingId: f.id, source, attempt, reason });
-        feedback = reason;
+        // A planted patch is not Grok's work, so its rejection is not feedback for Grok.
+        if (source !== "planted") feedback = reason;
       }
     }
     const reason = `No candidate passed verification (${attempts.length} attempt${attempts.length === 1 ? "" : "s"}).`;
@@ -390,7 +412,17 @@ export class Engine extends EventEmitter {
     await resetWorktree(dir);
     mkdirSync(dirname(join(dir, rule.testFile)), { recursive: true });
     writeFileSync(join(dir, rule.testFile), testSource);
-    const red = await runTestFile(dir, rule.testFile, this.config);
+    const attack = describeAttack(f, this.config);
+    // Evidence only: a probe that cannot run never fails a fix.
+    const tryProbe = (phase: "before" | "after") =>
+      probe(dir, f, this.config).then(
+        (result): ProbeResult | undefined => {
+          this.send({ type: "proof", findingId: f.id, phase, attack: attack.attack, request: attack.request, command: attack.command, result });
+          return result;
+        },
+        () => undefined,
+      );
+    const [red, before] = await Promise.all([runTestFile(dir, rule.testFile, this.config), tryProbe("before")]);
     this.send({ type: "test.red", findingId: f.id, report: red });
     if (red.ok) throw new Rejected("the new test passes on the original code, so it proves nothing");
     if (!red.assertionFailure) throw new Rejected(`the new test could not run (no assertion failure): ${red.lines[0] ?? ""}`);
@@ -403,11 +435,13 @@ export class Engine extends EventEmitter {
     this.send({ type: "test.green", findingId: f.id, report: green });
     if (!green.ok) throw new Rejected(`the new test still fails with the patch: ${green.lines.find((l) => l.startsWith("✖")) ?? ""}`);
 
-    const [suite, typecheck, rs] = await Promise.all([
+    const [suite, typecheck, rs, after] = await Promise.all([
       runSuite(dir, this.config),
       runTypecheck(dir, this.config),
       rescan(dir, f),
+      tryProbe("after"),
     ]);
+    const proof = before && after ? { ...attack, before, after } : undefined;
     this.send({ type: "verify", findingId: f.id, check: "suite", result: suite });
     this.send({ type: "verify", findingId: f.id, check: "typecheck", result: typecheck });
     this.send({ type: "verify", findingId: f.id, check: "rescan", result: rs });
@@ -436,6 +470,6 @@ export class Engine extends EventEmitter {
       });
       if (!oracle.ok) throw new Rejected(`patchproof's own test failed on this patch: ${oracle.lines.find((l) => l.startsWith("✖")) ?? ""}`);
     }
-    return { diff, files, red, green, suite, typecheck, rescan: rs, oracle };
+    return { diff, files, red, green, suite, typecheck, rescan: rs, oracle, proof };
   }
 }

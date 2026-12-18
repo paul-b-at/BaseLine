@@ -47,7 +47,7 @@
     "insecure-cors-headers": "CORS",
     "hardcoded-secret": "Leaked key",
   };
-  const SOURCE_LABEL = { grok: "Grok Build", template: "Template fallback" };
+  const SOURCE_LABEL = { grok: "Grok Build", template: "Template fallback", planted: "Planted bad patch (demo)" };
   const GOAL_SECONDS = 90;
 
   let run = newRun();
@@ -108,6 +108,17 @@
   function showError(message) {
     $("error").hidden = false;
     $("error-msg").textContent = message;
+    // A live run that stopped (no network, GitHub or Grok down): offer the recording.
+    $("error-fallback").hidden = run.replay || !recordingPath;
+  }
+
+  async function replayInstead() {
+    if (running) return;
+    const input = document.querySelector('input[name="mode"][value="replay"]');
+    if (input) input.checked = true;
+    localStorage.setItem("patchproof.mode", "replay");
+    applyMode();
+    $("controls").requestSubmit();
   }
 
   function tick() {
@@ -210,6 +221,7 @@
     r.status = h("p", { class: "card-status" }, "Waiting to start");
     r.red = h("div", { class: "test test-red", hidden: true });
     r.green = h("div", { class: "test test-green", hidden: true });
+    r.proof = h("section", { class: "proof", "aria-label": "The attack, before and after", hidden: true });
     r.residual = h("p", { class: "residual", role: "note", hidden: true });
     r.diffSummary = h("summary", null, "Show the diff");
     r.diffBody = h("pre", { class: "diff-body" });
@@ -228,6 +240,7 @@
       h("p", { class: "card-loc" }, h("span", { class: "cwe" }, f.cwe), h("code", { class: "loc" }, `${f.file}:${f.line}`)),
       h("pre", { class: "snippet" }, f.snippet),
       h("p", { class: "why" }, f.why),
+      r.proof,
       h("ol", { class: "steps", "aria-label": "Proof pipeline" }, stepItems),
       r.status,
       h("div", { class: "card-source" }, r.badge, r.attempts),
@@ -265,6 +278,8 @@
     setStep(c, "red", "active");
     c.r.red.hidden = true;
     c.r.green.hidden = true;
+    c.r.proof.hidden = true;
+    c.proof = null;
     c.checks = {};
   }
 
@@ -288,7 +303,12 @@
 
   function showWorking(c) {
     const secs = Math.max(0, Math.floor((Date.now() - c.attempt.startTs) / 1000));
-    const what = c.attempt.source === "grok" ? "Grok Build is writing a test and a patch" : "Template fallback is writing the fix";
+    const what =
+      c.attempt.source === "grok"
+        ? "Grok Build is writing a test and a patch"
+        : c.attempt.source === "planted"
+          ? "Trying a deliberately wrong patch, planted for this demo"
+          : "Template fallback is writing the fix";
     setCardStatus(c, `${what}… ${secs} s`);
   }
 
@@ -313,7 +333,8 @@
       ...c.history.map((a) => {
         const name = `${SOURCE_LABEL[a.source] || a.source}, attempt ${a.attempt}`;
         if (a.state === "rejected") {
-          return h("li", { class: "att rejected" }, h("span", { class: "att-name" }, `${name}: rejected.`), " ", h("span", { class: "att-reason" }, a.reason || ""));
+          const why = a.reason ? a.reason.charAt(0).toUpperCase() + a.reason.slice(1) : "";
+          return h("li", { class: "att rejected" }, h("span", { class: "att-name" }, `${name}: rejected.`), " ", h("span", { class: "att-reason" }, why));
         }
         if (a.state === "accepted") {
           const t = typeof a.ms === "number" ? ` in ${(a.ms / 1000).toFixed(1)} s` : "";
@@ -343,6 +364,42 @@
       pre.append(h("span", { class: `tl ${cls}` }, line), "\n");
     }
     el.replaceChildren(h("p", { class: "test-head" }, head), pre);
+  }
+
+  // The attack, before and after: one real request against the original and the patched code.
+  function proofRow(label, result) {
+    if (!result) {
+      return h("div", { class: "proof-row waiting" }, h("span", { class: "proof-when" }, label), h("span", { class: "proof-result" }, "waiting for the patch…"));
+    }
+    return h(
+      "div",
+      { class: `proof-row ${result.exploited ? "exploited" : "blocked"}` },
+      h("span", { class: "proof-when" }, label),
+      h("span", { class: "proof-verdict" }, result.exploited ? "Attack works" : "Attack blocked"),
+      h("span", { class: "proof-result" }, h("b", null, result.status), " · ", result.detail),
+    );
+  }
+
+  function renderProof(c) {
+    const p = c.proof;
+    if (!p || !p.request) return;
+    const el = c.r.proof;
+    el.hidden = false;
+    const head = h("p", { class: "proof-head" }, h("span", { class: "proof-label" }, "The attack"), " ", p.attack, ": ", h("code", null, p.request));
+    const rows = [proofRow("Before", p.before), proofRow("With the patch", p.after)];
+    const kids = [head, ...rows];
+    if (p.command) {
+      const btn = h("button", { type: "button", class: "proof-copy" }, "Copy command");
+      btn.addEventListener("click", () => {
+        const done = () => {
+          btn.textContent = "Copied";
+          setTimeout(() => (btn.textContent = "Copy command"), 1500);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(p.command).then(done, () => {});
+      });
+      kids.push(h("p", { class: "proof-try" }, "Try it yourself: ", h("code", null, p.command), " ", btn));
+    }
+    el.replaceChildren(...kids);
   }
 
   function renderDiff(c, diff, filesChanged) {
@@ -530,6 +587,17 @@
         setCardStatus(c, proves ? "The new test fails on the current code, as it should. Applying the patch…" : "The new test passes on the unpatched code, so it proves nothing.");
         break;
       }
+      case "proof": {
+        const c = getCard(e.findingId);
+        if (!c) break;
+        c.proof = c.proof || {};
+        c.proof.attack = e.attack;
+        c.proof.request = e.request;
+        c.proof.command = e.command;
+        c.proof[e.phase] = e.result;
+        renderProof(c);
+        break;
+      }
       case "test.green": {
         const c = getCard(e.findingId);
         if (!c) break;
@@ -568,6 +636,10 @@
         setStep(c, "green", card.green.ok ? "done" : "fail");
         renderTest(c.r.red, card.red, "red");
         renderTest(c.r.green, card.green, "green");
+        if (card.proof) {
+          c.proof = card.proof;
+          renderProof(c);
+        }
         for (const [ck] of CHECKS) {
           const res = card[ck];
           if (res) {
@@ -749,6 +821,7 @@
     document.body.classList.toggle("mode-live", mode === "live");
     document.body.classList.toggle("mode-replay", mode === "replay");
     for (const el of document.querySelectorAll(".live-only input")) el.disabled = running || mode !== "live";
+    $("opt-sabotage").disabled = running;
     for (const el of document.querySelectorAll(".replay-only select")) el.disabled = running || mode !== "replay";
   }
 
@@ -758,8 +831,8 @@
     const mode = currentMode();
     const body =
       mode === "live"
-        ? { mode, grok: $("opt-grok").checked, pr: $("opt-pr").checked }
-        : { mode, speed: Number($("opt-speed").value) || 1 };
+        ? { mode, grok: $("opt-grok").checked, pr: $("opt-pr").checked, sabotage: $("opt-sabotage").checked }
+        : { mode, speed: Number($("opt-speed").value) || 1, sabotage: $("opt-sabotage").checked };
     const btn = $("run");
     btn.disabled = true;
     try {
@@ -794,6 +867,7 @@
       });
     }
     $("controls").addEventListener("submit", startRun);
+    $("error-replay").addEventListener("click", replayInstead);
     applyMode();
     refreshState();
     connect();

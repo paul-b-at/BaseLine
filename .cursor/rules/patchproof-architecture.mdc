@@ -38,6 +38,8 @@ Each finding is fixed in its own git worktree, in parallel. Each candidate (Grok
 3. Green: the whole patch applied; the new test passes.
 4. Suite, `tsc --noEmit` and a rescan of that rule all pass.
 
+Alongside the red and green steps, `src/proof.ts` sends one real attack request to the original and to the patched code (`proof` events, `EvidenceCard.proof`). That is evidence for people to read, never a gate: a probe that cannot run is dropped, and it never accepts or rejects a fix.
+
 Why the red step exists: it proves the test detects the flaw. A test that passes on vulnerable code proves nothing, and one that fails because it cannot load (import or syntax error) proves nothing either. Never skip or weaken it.
 
 If no candidate passes, emit `fix.failed` and commit nothing for that finding. Verified diffs are then applied in rule order on the fix branch, one commit each. The combined branch is checked again (suite, typecheck, rescan), and the PR opens only if it passes.
@@ -50,6 +52,8 @@ If no candidate passes, emit `fix.failed` and commit nothing for that finding. V
 - `.cursor/rules/security-fixes.mdc` is sent to Grok with `--rules` on every call. Keep its per-rule guidance in step with the prompt hints in `src/grok.ts` and the fixes in `src/templates.ts`.
 - Every rule has a deterministic template fix with its own test, so a demo never depends on a model call. The evidence card's `source` says which one was used.
 - The dashboard binds to `127.0.0.1` only, checks the `Host` header, and runs only against the configured target. Replayed runs carry `replay: true` and are labelled as replays.
+- Probes (`src/proof.ts`) go only to a local copy of the target on `127.0.0.1`, started in a child process with `TEST_ENV` and an empty `HOME`. Their text reaches a terminal, a web page and a public PR, so it is stripped of control characters, redacted, cut short, and names record fields, never record values. Copyable commands are single-quoted with `shq()`.
+- `--sabotage` plants one labelled wrong patch (`source: "planted"`) to show a rejection. A planted patch is never accepted, whatever the checks say, and its rejection is not passed to Grok as feedback.
 - `reset` is the only destructive command: it closes patchproof PRs and deletes `patchproof/fix-*` branches. It must never touch the default branch or any other branch.
 
 ## Adding a rule

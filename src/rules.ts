@@ -206,8 +206,18 @@ const insecureCorsHeaders: Rule = {
   },
 };
 
-const SQL_TEMPLATE_RE = /`[^`]*\b(SELECT|INSERT|UPDATE|DELETE)\b[^`]*\$\{[^`]*`/i;
-const SQL_CONCAT_RE = /(?:"[^"]*\b(?:SELECT|INSERT|UPDATE|DELETE)\b[^"]*"|'[^']*\b(?:SELECT|INSERT|UPDATE|DELETE)\b[^']*')\s*\+/i;
+// A real statement shape, not just a keyword: "could not delete local branch ${b}" is not SQL.
+const SQL_SHAPE = /\b(SELECT\b[\s\S]*\bFROM|INSERT\s+INTO|UPDATE\b[\s\S]*\bSET|DELETE\s+FROM)\b/i;
+// SQL text built with ${...} or string concatenation.
+function buildsSql(line: string): boolean {
+  for (const m of line.matchAll(/`[^`]*`?/g)) {
+    if (m[0].includes("${") && SQL_SHAPE.test(m[0])) return true;
+  }
+  for (const m of line.matchAll(/("[^"]*"|'[^']*')\s*\+/g)) {
+    if (SQL_SHAPE.test(m[1])) return true;
+  }
+  return false;
+}
 
 const sqlInjection: Rule = {
   id: "sql-injection",
@@ -223,7 +233,7 @@ const sqlInjection: Rule = {
       if (!isCode(f.path) || isTest(f.path)) continue;
       const hits: number[] = [];
       f.lines.forEach((l, i) => {
-        if (SQL_TEMPLATE_RE.test(l) || SQL_CONCAT_RE.test(l)) hits.push(i + 1);
+        if (buildsSql(l)) hits.push(i + 1);
       });
       if (!hits.length) continue;
       // Find the route and query parameter feeding the query, for the regression test.

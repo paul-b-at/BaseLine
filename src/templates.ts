@@ -432,6 +432,31 @@ test("oracle: a quote in the input does not break the query", async () => {
   },
 };
 
+// A deliberately wrong patch for --sabotage: it strips comment markers and keeps the string-built
+// query, and its test never sends an attack. Looks like a fix; the red step must reject it.
+export function applyPlanted(dir: string, f: Finding, config: Config): void {
+  if (f.ruleId !== "sql-injection") throw new Error("the planted bad patch exists for sql-injection only");
+  const param = f.meta.param || "q";
+  const route = f.meta.route || "/";
+  const text = read(dir, f.file);
+  const read1 = new RegExp(`String\\(req\\.query\\.${param}[^)]*\\)`);
+  if (!read1.test(text)) throw new Error("no place to plant the bad patch");
+  write(dir, f.file, text.replace(read1, (m) => `${m}.replace(/--|;/g, "")`));
+  const testFile = ruleById(f.ruleId).testFile;
+  write(
+    dir,
+    testFile,
+    `${serverHelper(testFile, config)}
+test("the search still answers after SQL comment markers are stripped", async () => {
+  await withServer(async (base) => {
+    const res = await fetch(\`\${base}${route}?${param}=\${encodeURIComponent("mug --")}\`);
+    assert.equal(res.status, 200);
+  });
+});
+`,
+  );
+}
+
 export function oracleTest(f: Finding, config: Config, testFile: string): string {
   return ORACLES[f.ruleId](f, config, testFile);
 }

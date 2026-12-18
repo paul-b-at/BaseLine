@@ -20,6 +20,7 @@ function printFinding(f: Finding): void {
 }
 
 const short = (id: string) => `[${id.split(":")[0]}]`;
+const SOURCE: Record<string, string> = { grok: "Grok Build", template: "template", planted: "PLANTED BAD PATCH (demo)" };
 
 export function render(e: EngineEvent): void {
   switch (e.type) {
@@ -35,18 +36,31 @@ export function render(e: EngineEvent): void {
       e.findings.forEach(printFinding);
       break;
     case "fix.attempt":
-      console.log(dim(`  → ${short(e.findingId)} ${e.source === "grok" ? "Grok Build" : "template"} attempt ${e.attempt}`));
+      console.log(dim(`  → ${short(e.findingId)} ${SOURCE[e.source] ?? e.source} attempt ${e.attempt}`));
       break;
     case "fix.reject":
-      console.log(yellow(`  ✖ ${short(e.findingId)} ${e.source} #${e.attempt} rejected: ${e.reason}`));
+      console.log(yellow(`  ✖ ${short(e.findingId)} ${SOURCE[e.source] ?? e.source} #${e.attempt} rejected: ${e.reason}`));
+      if (e.source === "planted") console.log(dim("      (that patch was planted on purpose; the real fix comes next)"));
       break;
     case "test.red":
+      if (e.report.ok) {
+        console.log(`  ${yellow("● no red")} ${short(e.findingId)} new test on the original code: it passes, so it proves nothing`);
+        break;
+      }
       console.log(`  ${red("● red  ")} ${short(e.findingId)} new test on the original code: ${e.report.failed} failing${e.report.assertionFailure ? "" : yellow(" (not an assertion)")}`);
       for (const l of e.report.lines.filter((x) => x.startsWith("✖")).slice(0, 2)) console.log(red(`      ${l}`));
       break;
     case "test.green":
       console.log(`  ${e.report.ok ? green("● green") : red("● still red")} ${short(e.findingId)} with the patch: ${e.report.passed}/${e.report.total} passing`);
       break;
+    case "proof": {
+      const r = e.result;
+      const tag = e.phase === "before" ? (r.exploited ? red("⚔ attack ") : yellow("⚔ attack ")) : r.exploited ? red("⚔ still open") : green("⛨ blocked");
+      const when = e.phase === "before" ? "on the original code" : "with the patch";
+      console.log(`  ${tag} ${short(e.findingId)} ${e.request} ${dim(when)}`);
+      console.log(`      ${r.exploited ? red(`${r.status} · ${r.detail}`) : green(`${r.status} · ${r.detail}`)}`);
+      break;
+    }
     case "verify":
       if (e.check === "oracle") {
         console.log(`  ${e.result.ok ? green("● oracle") : red("● oracle")} ${short(e.findingId)} ${e.result.summary}`);
@@ -131,21 +145,22 @@ async function cmdFix(config: Config, flags: Record<string, string | boolean>): 
   };
   process.on("SIGINT", stop);
   process.on("SIGTERM", stop);
+  const runOpts = { grok: !flags["no-grok"], pr: !flags["no-pr"], sabotage: flags.sabotage === true };
   if (typeof flags.record === "string") {
     const { createRecorder } = await import("./recorder.ts");
     const rec = createRecorder(resolve(process.cwd(), flags.record));
     engine.on("event", (e: EngineEvent) => rec.write(e));
-    const summary = await engine.run({ grok: !flags["no-grok"], pr: !flags["no-pr"] });
+    const summary = await engine.run(runOpts);
     await rec.close();
     return summary.ok ? 0 : 1;
   }
-  const summary = await engine.run({ grok: !flags["no-grok"], pr: !flags["no-pr"] });
+  const summary = await engine.run(runOpts);
   return summary.ok ? 0 : 1;
 }
 
 async function cmdReplay(config: Config, file: string | undefined, flags: Record<string, string | boolean>): Promise<number> {
   const { replayFile, latestRecording } = await import("./replay.ts");
-  const path = file ? resolve(process.cwd(), file) : latestRecording(config.projectRoot);
+  const path = file ? resolve(process.cwd(), file) : latestRecording(config.projectRoot, flags.sabotage === true);
   await replayFile(path, { speed: Number(flags.speed ?? 1) }, render);
   return 0;
 }
@@ -231,10 +246,14 @@ async function cmdReset(config: Config): Promise<number> {
 const HELP = `patchproof: find security flaws, patch them, prove each fix with tests, open a PR
 
   node src/cli.ts scan [repo]                                   findings and risk score, no changes
-  node src/cli.ts fix [repo] [--no-grok] [--no-pr] [--record <file>]
-  node src/cli.ts replay [file] [--speed N]                     replay a recorded run
+  node src/cli.ts fix [repo] [--no-grok] [--no-pr] [--sabotage] [--record <file>]
+  node src/cli.ts replay [file] [--speed N] [--sabotage]        replay a recorded run
   node src/cli.ts serve                                         dashboard on http://127.0.0.1:4317
   node src/cli.ts reset [repo]                                  close patchproof PRs, delete fix branches
+  node src/cli.ts doctor [repo] [--quick]                       pre-demo check: GitHub, Grok, network, clean target
+
+--sabotage first tries one deliberately wrong, labelled SQL patch, to show the checks rejecting it.
+With replay, it plays the recording of such a run (runs/demo-planted.jsonl).
 
 repo defaults to "target" in patchproof.config.json.`;
 
@@ -251,6 +270,19 @@ async function main(): Promise<number> {
       return cmdReplay(config, positional[0], flags);
     case "serve":
       return cmdServe(config);
+    case "doctor": {
+      const { doctor } = await import("./doctor.ts");
+      console.log(bold("\n▶ pre-demo check") + dim(flags.quick ? "  (quick: Grok is not asked a question)" : "  (asks Grok one question; --quick skips that)"));
+      const checks = await doctor(loadConfig({ target: positional[0] }), { ask: !flags.quick });
+      for (const c of checks) {
+        const mark = c.level === "ok" ? green("✔") : c.level === "warn" ? yellow("!") : red("✖");
+        console.log(`${mark} ${c.name.padEnd(20)} ${c.level === "fail" ? red(c.detail) : c.detail}${c.fix ? dim(`  → ${c.fix}`) : ""}`);
+      }
+      const failed = checks.filter((c) => c.level === "fail").length;
+      const warned = checks.filter((c) => c.level === "warn").length;
+      console.log(failed ? red(bold(`\n✖ ${failed} problem${failed === 1 ? "" : "s"} to fix before a live run. Replay still works.`)) : green(bold(`\n✔ Ready for a live run${warned ? ` (${warned} note${warned === 1 ? "" : "s"} above)` : ""}.`)));
+      return failed ? 1 : 0;
+    }
     case "reset":
       return cmdReset(config);
     default:

@@ -6,7 +6,7 @@ import type { CheckResult, Finding, TestReport } from "./types.ts";
 // Tests and the code under test may have been written by a model: give them only what
 // npm and node need, never tokens or API keys from the parent environment.
 const PASS_THROUGH = ["PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "USER", "SHELL", "TERM"];
-const TEST_ENV: NodeJS.ProcessEnv = {
+export const TEST_ENV: NodeJS.ProcessEnv = {
   ...Object.fromEntries(PASS_THROUGH.filter((k) => process.env[k] !== undefined).map((k) => [k, process.env[k]])),
   NODE_ENV: "test",
   FORCE_COLOR: "0",

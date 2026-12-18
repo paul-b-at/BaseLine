@@ -1,6 +1,6 @@
 import { run } from "./exec.ts";
 import { ruleById } from "./rules.ts";
-import type { EvidenceCard, RunSummary } from "./types.ts";
+import type { EvidenceCard, ProbeResult, RunSummary } from "./types.ts";
 
 export interface GithubInfo {
   nameWithOwner: string;
@@ -47,6 +47,73 @@ export async function createPr(
   return { url, number: Number(url.match(/\/pull\/(\d+)/)?.[1] ?? 0) };
 }
 
+// The changed line closest to the flagged one, in the new file's numbering. GitHub only accepts
+// review comments on lines that are part of the diff.
+export function commentLine(diff: string, file: string, near: number): number | undefined {
+  let inFile = false;
+  let n = 0;
+  let best: number | undefined;
+  let context: number | undefined;
+  for (const l of diff.split("\n")) {
+    if (l.startsWith("diff --git ")) {
+      inFile = false;
+    } else if (l.startsWith("+++ ")) {
+      inFile = l === `+++ b/${file}`;
+    } else if (inFile) {
+      const hunk = l.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
+      if (hunk) {
+        n = Number(hunk[1]);
+      } else if (l.startsWith("+")) {
+        if (best === undefined || Math.abs(n - near) < Math.abs(best - near)) best = n;
+        n++;
+      } else if (l.startsWith(" ")) {
+        context ??= n;
+        n++;
+      }
+    }
+  }
+  return best ?? context;
+}
+
+function reviewComment(c: EvidenceCard): string {
+  const rule = ruleById(c.ruleId);
+  const out = [`**${c.title}** · ${c.cwe} · rule \`${rule.id}\` · risk ${c.risk.before} → ${c.risk.after}`, "", c.why];
+  if (c.proof) {
+    out.push("", `**The attack:** ${c.proof.attack}: \`${cell(c.proof.request)}\``);
+    out.push(`- Before this change: ${probeCell(c.proof.before)}`);
+    out.push(`- With this change: ${probeCell(c.proof.after)}`);
+  }
+  out.push(
+    "",
+    `**Proof:** \`${rule.testFile}\` failed on the original code (${c.red.failed} failing) and passes here (${c.green.passed}/${c.green.total}). ` +
+      `Written by ${c.source === "grok" ? "Grok Build" : "the template fallback"}` +
+      (c.oracle ? `, and it also passed patchproof's own test (${c.oracle.passed}/${c.oracle.total}).` : "."),
+  );
+  if (c.residualNote) out.push("", `> [!WARNING]\n> ${c.residualNote}`);
+  return out.join("\n");
+}
+
+// One review with a comment on the changed line of each fix. Returns how many were posted.
+export async function postReview(dir: string, gh: GithubInfo, number: number, cards: EvidenceCard[], productName: string): Promise<number> {
+  const comments = cards.flatMap((c) => {
+    const line = commentLine(c.diff, c.file, c.line);
+    return line === undefined ? [] : [{ path: c.file, line, side: "RIGHT", body: reviewComment(c) }];
+  });
+  if (!comments.length) return 0;
+  const payload = {
+    event: "COMMENT",
+    body: `${productName} review: one note on the changed line of each fix, with the attack before and after.`,
+    comments,
+  };
+  const r = await run("gh", ["api", "--method", "POST", `repos/${gh.nameWithOwner}/pulls/${number}/reviews`, "--input", "-"], {
+    cwd: dir,
+    timeoutMs: 30_000,
+    input: JSON.stringify(payload),
+  });
+  if (r.code !== 0) throw new Error(`could not post the line comments: ${r.stderr.trim().split("\n")[0]}`);
+  return comments.length;
+}
+
 function fence(text: string, lang = ""): string {
   const safe = text.replace(/```/g, "ˋˋˋ");
   return "```" + lang + "\n" + safe.trimEnd() + "\n```";
@@ -54,6 +121,15 @@ function fence(text: string, lang = ""): string {
 
 export function prTitle(cards: EvidenceCard[]): string {
   return `Security: fix ${cards.length} verified finding${cards.length === 1 ? "" : "s"} (patchproof)`;
+}
+
+// Text inside a Markdown table cell.
+function cell(text: string): string {
+  return text.replace(/\|/g, "\\|").replace(/`/g, "'").replace(/\s+/g, " ");
+}
+
+function probeCell(r: ProbeResult): string {
+  return `${r.exploited ? "🔴" : "🟢"} **${cell(r.status)}** · \`${cell(r.detail)}\``;
 }
 
 export function prBody(cards: EvidenceCard[], s: Omit<RunSummary, "prUrl">, finalChecks: string[], productName: string): string {
@@ -74,6 +150,20 @@ export function prBody(cards: EvidenceCard[], s: Omit<RunSummary, "prUrl">, fina
       `| ${sev} | ${c.title} (${c.cwe}) | \`${c.file}:${c.line}\` | ${c.source === "grok" ? "Grok Build" : "template fallback"} | ${c.red.failed} failing → ${c.green.passed}/${c.green.total} passing |`,
     );
   }
+  const proven = cards.filter((c) => c.proof);
+  if (proven.length) {
+    out.push("");
+    out.push("### The attacks, replayed");
+    out.push("");
+    out.push("patchproof sent each attack to a local copy of this repository, once on the original code and once on this branch.");
+    out.push("");
+    out.push("| Attack | Before | With this PR |");
+    out.push("|---|---|---|");
+    for (const c of proven) {
+      const p = c.proof!;
+      out.push(`| ${cell(p.attack)}<br>\`${cell(p.request)}\` | ${probeCell(p.before)} | ${probeCell(p.after)} |`);
+    }
+  }
   const residual = cards.filter((c) => c.residualNote);
   if (residual.length) {
     out.push("");
@@ -93,6 +183,14 @@ export function prBody(cards: EvidenceCard[], s: Omit<RunSummary, "prUrl">, fina
     out.push("");
     out.push(`**Flagged line** (rule \`${rule.id}\`):`);
     out.push(fence(c.snippet, "ts"));
+    if (c.proof) {
+      out.push(`**The attack:** ${c.proof.attack}: \`${cell(c.proof.request)}\``);
+      out.push(`- Before: ${probeCell(c.proof.before)}`);
+      out.push(`- With the patch: ${probeCell(c.proof.after)}`);
+      out.push(`- Try it on your own machine, with the app running locally:`);
+      out.push(fence(c.proof.command, "sh"));
+      out.push("");
+    }
     out.push(`**Before the patch** (the new test fails):`);
     out.push(fence(c.red.lines.join("\n")));
     out.push(`**After the patch** (the new test passes):`);
@@ -102,7 +200,8 @@ export function prBody(cards: EvidenceCard[], s: Omit<RunSummary, "prUrl">, fina
         (c.oracle ? `; patchproof's own independent test passed (${c.oracle.passed}/${c.oracle.total}), because Grok wrote both the fix and its test.` : "."),
     );
     out.push("");
-    const tries = c.attempts.map((a) => `${a.source} #${a.attempt}: ${a.ok ? "accepted" : `rejected (${a.reason})`}`).join("; ");
+    const label = (src: string) => (src === "planted" ? "planted bad patch (demo, put there on purpose)" : src);
+    const tries = c.attempts.map((a) => `${label(a.source)} #${a.attempt}: ${a.ok ? "accepted" : `rejected (${a.reason})`}`).join("; ");
     out.push(`**Attempts:** ${tries}`);
     out.push("");
     out.push(fence(c.diff, "diff"));

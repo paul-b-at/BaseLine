@@ -23,7 +23,7 @@ type ControlMessage =
 interface RunEngine {
   on(event: "event", listener: (e: EngineEvent) => void): unknown;
   on(event: "error", listener: (err: unknown) => void): unknown;
-  run(opts: { grok: boolean; pr: boolean }): Promise<RunSummary>;
+  run(opts: { grok: boolean; pr: boolean; sabotage?: boolean }): Promise<RunSummary>;
 }
 type EngineCtor = new (config: Config) => RunEngine;
 
@@ -73,13 +73,14 @@ export async function startDashboard(
     if (backlog.length > MAX_BACKLOG) backlog = backlog.slice(-MAX_BACKLOG);
     broadcast(e);
   }
+  let playing: string | null = null;
   function setRunning(value: boolean, m: Mode | null): void {
     running = value;
     mode = m;
     broadcast({ type: "status", running, mode });
   }
 
-  async function runLive(grok: boolean, pr: boolean): Promise<void> {
+  async function runLive(grok: boolean, pr: boolean, sabotage: boolean): Promise<void> {
     const recorder = createRecorder(join(config.projectRoot, "runs", "last-live.jsonl"));
     let runId = `live-${Date.now()}`;
     let sawError = false;
@@ -100,7 +101,7 @@ export async function startDashboard(
       const engine = new mod.Engine(config);
       engine.on("event", forward);
       engine.on("error", fail);
-      await engine.run({ grok, pr });
+      await engine.run({ grok, pr, sabotage });
     } catch (err) {
       fail(err);
     } finally {
@@ -108,8 +109,9 @@ export async function startDashboard(
     }
   }
 
-  async function runReplay(speed: number): Promise<void> {
-    const path = latestRecording(config.projectRoot);
+  async function runReplay(speed: number, planted: boolean): Promise<void> {
+    const path = latestRecording(config.projectRoot, planted);
+    playing = path; // the banner names the file that is actually being played
     replayAbort = new AbortController();
     try {
       if (!existsSync(path)) throw new Error(`No recording found at ${relative(config.projectRoot, path)}`);
@@ -127,8 +129,8 @@ export async function startDashboard(
     setRunning(true, body.mode);
     const job =
       body.mode === "live"
-        ? runLive(body.grok ?? config.grok.enabled, body.pr ?? false)
-        : runReplay(clampSpeed(body.speed));
+        ? runLive(body.grok ?? config.grok.enabled, body.pr ?? false, body.sabotage ?? false)
+        : runReplay(clampSpeed(body.speed), body.sabotage ?? false);
     job.finally(() => setRunning(false, body.mode));
   }
 
@@ -171,7 +173,7 @@ export async function startDashboard(
     }
 
     if (req.method === "GET" && path === "/api/state") {
-      const rec = latestRecording(config.projectRoot);
+      const rec = mode === "replay" && playing ? playing : latestRecording(config.projectRoot);
       return json(res, 200, {
         running,
         mode,
@@ -243,6 +245,7 @@ interface RunRequest {
   mode: Mode;
   grok?: boolean;
   pr?: boolean;
+  sabotage?: boolean;
   speed?: number;
 }
 
@@ -259,6 +262,7 @@ function parseRunRequest(raw: string): RunRequest {
   const out: RunRequest = { mode: o.mode };
   if (typeof o.grok === "boolean") out.grok = o.grok;
   if (typeof o.pr === "boolean") out.pr = o.pr;
+  if (typeof o.sabotage === "boolean") out.sabotage = o.sabotage;
   if (typeof o.speed === "number" && Number.isFinite(o.speed)) out.speed = o.speed;
   return out;
 }

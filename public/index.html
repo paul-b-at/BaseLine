@@ -23,6 +23,7 @@
       </fieldset>
       <label class="check live-only"><input type="checkbox" id="opt-grok" checked> Grok</label>
       <label class="check live-only"><input type="checkbox" id="opt-pr" checked> Open PR</label>
+      <label class="check" title="First tries one deliberately wrong SQL patch, so you can watch the checks reject it. In Replay, plays the recording of such a run."><input type="checkbox" id="opt-sabotage"> Plant a bad patch</label>
       <label class="check replay-only">Speed
         <select id="opt-speed">
           <option value="1">1×</option>
@@ -62,6 +63,10 @@
     <section id="error" class="error" hidden>
       <h2>The run stopped with an error</h2>
       <pre id="error-msg"></pre>
+      <p id="error-fallback" class="error-fallback" hidden>
+        <button type="button" id="error-replay">Play the recorded run instead</button>
+        <span>A recording of an earlier live run. It needs no network and changes nothing.</span>
+      </p>
     </section>
 
     <section id="final" class="final" hidden>

@@ -10,7 +10,10 @@ import type { EngineEvent } from "./types.ts";
 const MAX_GAP_MS = 4000; // a slow step in the recording must not stall the demo
 
 // runs/demo.jsonl (a recording you chose to keep) wins over the bundled sample.
-export function latestRecording(projectRoot: string): string {
+// `planted` asks for the recording of a --sabotage run, if one was kept.
+export function latestRecording(projectRoot: string, planted = false): string {
+  const withPlanted = join(projectRoot, "runs", "demo-planted.jsonl");
+  if (planted && existsSync(withPlanted)) return withPlanted;
   const demo = join(projectRoot, "runs", "demo.jsonl");
   return existsSync(demo) ? demo : join(projectRoot, "runs", "sample.jsonl");
 }

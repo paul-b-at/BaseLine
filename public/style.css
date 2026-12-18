@@ -77,10 +77,14 @@ code, pre { font-family: var(--mono); }
 
 .controls {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: center;
-  gap: 0.6rem 1.25rem;
+  gap: 0.6rem 1.1rem;
+  white-space: nowrap;
+}
+@media (max-width: 1500px) {
+  .controls { flex-wrap: wrap; }
 }
 
 .mode {
@@ -222,7 +226,7 @@ main { padding: 1.25rem 2rem 3rem; }
 .seg {
   position: relative;
   flex: 1 1 0;
-  min-width: 4rem;
+  min-width: 10.5rem; /* wide enough for the shortest label, "CORS 4 → 0" */
   overflow: hidden;
   border: 2px solid var(--orange);
   border-radius: 0.6rem;
@@ -278,6 +282,17 @@ main { padding: 1.25rem 2rem 3rem; }
 }
 .error h2 { margin: 0 0 0.4rem; font-size: 1.5rem; color: var(--red); }
 .error pre { margin: 0; font-size: 1.1rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.error-fallback { display: flex; align-items: center; gap: 1rem; margin: 0.8rem 0 0; color: var(--muted); font-size: 1.05rem; }
+.error-fallback button {
+  padding: 0.5rem 1.1rem;
+  background: var(--sky);
+  border: 0;
+  border-radius: 0.5rem;
+  color: #06203a;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
 
 .final {
   display: grid;
@@ -463,6 +478,7 @@ a.pr-link:hover { background: #7af0b3; }
 }
 .badge-grok { color: var(--sky); border-color: var(--sky); }
 .badge-template { color: var(--amber); border-color: var(--amber); }
+.badge-planted { color: var(--red); border-color: var(--red); }
 
 .attempts { display: flex; flex-direction: column; gap: 0.1rem; flex: 1; min-width: 0; margin: 0; padding: 0; list-style: none; font-size: 1rem; color: var(--muted); }
 .att.accepted { color: var(--green); }
@@ -486,6 +502,60 @@ a.pr-link:hover { background: #7af0b3; }
 .tl.fail { color: var(--red); font-weight: 600; }
 .tl.pass { color: var(--green); font-weight: 600; }
 .tl.detail { color: var(--muted); }
+
+/* the attack, before and after */
+.proof {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.6rem 0.8rem;
+  background: var(--code);
+  border: 1px solid var(--line-strong);
+  border-radius: 0.5rem;
+}
+.proof-head { margin: 0; font-size: 1.05rem; color: var(--muted); overflow-wrap: anywhere; }
+.proof-head code { color: var(--text); font-size: 1rem; }
+.proof-label {
+  margin-right: 0.3rem;
+  font-family: var(--cond);
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sky);
+}
+.proof-row {
+  display: grid;
+  grid-template-columns: 8.5rem 9rem 1fr;
+  align-items: baseline;
+  gap: 0.6rem;
+  padding: 0.4rem 0.6rem;
+  border-left: 4px solid var(--line);
+  border-radius: 0.3rem;
+  font-size: 1.05rem;
+}
+.proof-row.exploited { background: var(--red-bg); border-left-color: var(--red); }
+.proof-row.blocked { background: var(--green-bg); border-left-color: var(--green); }
+.proof-row.waiting { color: var(--muted); grid-template-columns: 8.5rem 1fr; }
+.proof-when { font-weight: 700; }
+.proof-verdict { font-weight: 800; }
+.proof-row.exploited .proof-verdict { color: var(--red); }
+.proof-row.blocked .proof-verdict { color: var(--green); }
+.proof-result { font-family: var(--mono); font-size: max(0.92rem, 15px); overflow-wrap: anywhere; }
+.proof-try { margin: 0.1rem 0 0; font-size: 0.95rem; color: var(--muted); overflow-wrap: anywhere; }
+.proof-try code { color: var(--text); }
+.proof-copy {
+  margin-left: 0.3rem;
+  padding: 0.15rem 0.6rem;
+  background: transparent;
+  border: 1px solid var(--sky);
+  border-radius: 0.3rem;
+  color: var(--sky);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.proof-copy:hover { background: rgba(124, 200, 255, 0.12); }
 
 .residual {
   margin: 0;

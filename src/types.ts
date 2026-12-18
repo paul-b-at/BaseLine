@@ -9,7 +9,8 @@ export type RuleId =
 
 export type Severity = "critical" | "high" | "medium";
 
-export type FixSource = "grok" | "template";
+// "planted" is a deliberately wrong patch used only with --sabotage, to show the checks rejecting it.
+export type FixSource = "grok" | "template" | "planted";
 
 export interface SourceFile {
   path: string; // repo-relative, forward slashes
@@ -61,6 +62,22 @@ export interface CheckResult {
   ms: number;
 }
 
+// One real request against the code: did the attack work?
+export interface ProbeResult {
+  status: string; // HTTP status, or "found" / "not found" for the source search
+  detail: string; // what came back, secrets redacted
+  exploited: boolean;
+}
+
+// The attack, before and after the patch.
+export interface ExploitProof {
+  attack: string; // plain language: "Send an injection payload to the search"
+  request: string; // "GET /api/products?search=' OR 1=1 --"
+  command: string; // copyable, against the locally running app
+  before: ProbeResult; // on the original code
+  after: ProbeResult; // on the patched code
+}
+
 export interface AttemptRecord {
   source: FixSource;
   attempt: number; // 1-based, per source
@@ -90,6 +107,7 @@ export interface EvidenceCard {
   typecheck: CheckResult;
   rescan: CheckResult; // the rule no longer fires
   oracle?: TestReport; // patchproof's own core-property test, run on Grok-written patches only
+  proof?: ExploitProof; // the attack, before and after
   risk: { before: number; after: number }; // this finding's own points: weight -> residualWeight
   residualNote?: string;
   durationMs: number;
@@ -119,6 +137,7 @@ export type EngineEvent = Base &
     | { type: "fix.reject"; findingId: string; source: FixSource; attempt: number; reason: string }
     | { type: "test.red"; findingId: string; report: TestReport }
     | { type: "test.green"; findingId: string; report: TestReport }
+    | { type: "proof"; findingId: string; phase: "before" | "after"; attack: string; request: string; command: string; result: ProbeResult }
     | { type: "verify"; findingId: string; check: "suite" | "typecheck" | "rescan" | "oracle"; result: CheckResult }
     | { type: "card"; card: EvidenceCard }
     | { type: "fix.failed"; findingId: string; reason: string }

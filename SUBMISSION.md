@@ -2,7 +2,7 @@
 
 **Tagline:** Security fixes that come with proof: every patch has a test that fails before it and passes after it.
 
-**Links:** agent at https://github.com/paul-b-at/patchproof · demo target at https://github.com/paul-b-at/leaky-shop · example PR at https://github.com/paul-b-at/leaky-shop/pull/1
+**Links:** agent at https://github.com/paul-b-at/patchproof · demo target at https://github.com/paul-b-at/leaky-shop · example PR at https://github.com/paul-b-at/leaky-shop/pull/3
 
 ## Description
 
@@ -12,6 +12,10 @@ Deterministic rules find the flaws with exact file and line evidence: a hardcode
 
 For each finding, Grok Build runs headless in its own git worktree, all four in parallel, with file tools only. It writes a regression test and a minimal patch. patchproof accepts the patch only if that test fails on the original code and passes with the patch, the existing suite, typecheck and rescan pass, and patchproof's own independent test for the rule passes too. A patch that touches other files or re-adds the secret is rejected. If Grok fails, a deterministic template fix goes through the same checks.
 
-In our live run, Grok wrote all four fixes and the PR opened in 33 seconds. Each fix is one commit with an evidence card. Risk drops from 30 to 3, not 0, because the leaked key is still in git history and must be rotated.
+You don't have to take the tests' word for it. patchproof replays each attack against a local copy of the repo, before and after the patch: `' OR 1=1 --` returns the hidden product on the original code and nothing on the fixed code. The pull request opens with that table, and carries a review comment on the changed line of every fix.
 
-It runs as a CLI, from Grok Build, or from a localhost dashboard with an offline replay.
+You can also watch the checks say no. One switch plants a wrong SQL patch that looks like a fix, clearly labelled. patchproof rejects it on screen because its test passes on the vulnerable code, and then Grok writes the real one.
+
+In our latest live run, Grok wrote all four fixes and the PR opened in 36 seconds. Each fix is one commit with an evidence card. Risk drops from 30 to 3, not 0, because the leaked key is still in git history and must be rotated.
+
+It runs as a CLI, from Grok Build, or from a localhost dashboard with an offline replay. A `doctor` command checks GitHub, Grok and the network before a demo, and patchproof scans its own source clean.
