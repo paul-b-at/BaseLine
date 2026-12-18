@@ -78,6 +78,24 @@ export interface ExploitProof {
   after: ProbeResult; // on the patched code
 }
 
+// What is still left for a person to do after the run.
+export interface TodoStep {
+  text: string; // plain language; `backticks` mark code
+  command?: string; // copyable, never contains a secret
+  note?: string; // a caution shown under the step
+  optional?: boolean;
+}
+
+export interface TodoItem {
+  id: string;
+  kind: "residual" | "setting" | "manual"; // leftover risk, a setting to add, a finding to fix by hand
+  title: string;
+  why: string;
+  risk?: number; // risk points still open because of this
+  findingId?: string;
+  steps: TodoStep[];
+}
+
 export interface AttemptRecord {
   source: FixSource;
   attempt: number; // 1-based, per source
@@ -147,6 +165,7 @@ export type EngineEvent = Base &
     | { type: "pr.skipped"; reason: string }
     | { type: "log"; level: "info" | "warn" | "error"; message: string }
     | { type: "run.done"; summary: RunSummary }
+    | { type: "todo"; items: TodoItem[]; riskLeft: number }
     | { type: "run.error"; message: string }
   );
 

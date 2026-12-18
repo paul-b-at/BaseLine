@@ -96,6 +96,8 @@
     $("risk-now").className = "risk-now";
     $("risk-label").textContent = "risk points";
     $("final").hidden = true;
+    $("todo").hidden = true;
+    $("todo").open = false;
     $("error").hidden = true;
     $("replay-banner").hidden = true;
     $("empty").hidden = false;
@@ -364,6 +366,45 @@
       pre.append(h("span", { class: `tl ${cls}` }, line), "\n");
     }
     el.replaceChildren(h("p", { class: "test-head" }, head), pre);
+  }
+
+  // Text with `code` spans, as DOM nodes.
+  function rich(text) {
+    return String(text).split("`").map((part, i) => (i % 2 ? h("code", null, part) : part));
+  }
+
+  // What is left for a person to do: leftover risk, new settings, findings to fix by hand.
+  function renderTodo(e) {
+    const items = e.items || [];
+    $("todo").hidden = !items.length;
+    const left = e.riskLeft > 0 ? `: ${e.riskLeft} risk point${e.riskLeft === 1 ? "" : "s"} left` : "";
+    $("todo-title").textContent = `Still to do${left}`;
+    $("todo-brief").replaceChildren(...items.map((item, i) => h("span", { class: "todo-chip" }, `${i + 1}. ${item.title}`)));
+    $("todo-list").replaceChildren(
+      ...items.map((item) =>
+        h(
+          "li",
+          { class: `todo-item todo-${item.kind}` },
+          h("h3", null, item.title, item.risk ? h("span", { class: "todo-risk" }, `${item.risk} risk point${item.risk === 1 ? "" : "s"}`) : null),
+          h("p", { class: "todo-why" }, rich(item.why)),
+          h(
+            "ol",
+            { class: "todo-steps" },
+            (item.steps || []).map((s) =>
+              h(
+                "li",
+                { class: s.optional ? "optional" : null },
+                s.optional ? h("span", { class: "todo-opt" }, "Optional") : null,
+                s.optional ? " " : null,
+                rich(s.text),
+                s.command ? h("pre", { class: "todo-cmd" }, s.command) : null,
+                s.note ? h("p", { class: "todo-note" }, s.note) : null,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   // The attack, before and after: one real request against the original and the patched code.
@@ -701,6 +742,10 @@
         renderRisk();
         renderFinal();
         setStatus(e.suite.ok && e.typecheck.ok ? "Final checks passed on the combined branch." : "Final checks failed on the combined branch.");
+        break;
+      }
+      case "todo": {
+        renderTodo(e);
         break;
       }
       case "pr.created": {

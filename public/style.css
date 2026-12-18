@@ -503,6 +503,99 @@ a.pr-link:hover { background: #7af0b3; }
 .tl.pass { color: var(--green); font-weight: 600; }
 .tl.detail { color: var(--muted); }
 
+/* what is left for a person to do: amber, like every "needs a human" mark */
+.todo {
+  margin-bottom: 1.5rem;
+  padding: 0.9rem 1.75rem;
+  background: var(--amber-bg);
+  border: 3px solid var(--amber);
+  border-radius: 1rem;
+}
+.todo summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  cursor: pointer;
+  list-style: none;
+}
+.todo summary::-webkit-details-marker { display: none; }
+.todo-title { font-size: 1.6rem; font-weight: 800; color: var(--amber); }
+.todo-brief { display: flex; flex-wrap: wrap; gap: 0.4rem 0.6rem; flex: 1; }
+.todo-chip {
+  padding: 0.15rem 0.7rem;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+.todo-toggle {
+  padding: 0.3rem 0.9rem;
+  border: 2px solid var(--amber);
+  border-radius: 0.5rem;
+  color: var(--amber);
+  font-size: 1.05rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.todo-toggle::after { content: "Show the steps"; }
+.todo[open] .todo-toggle::after { content: "Hide the steps"; }
+.todo[open] .todo-brief { visibility: hidden; }
+.todo-lead { margin: 0.5rem 0 0.9rem; font-size: 1.1rem; color: var(--muted); }
+.todo[open] { padding-bottom: 1.3rem; }
+.todo-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(34rem, 1fr));
+  gap: 1rem 1.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: todo;
+}
+.todo-item {
+  counter-increment: todo;
+  padding: 0.9rem 1.1rem;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: 0.6rem;
+}
+.todo-item h3 { display: flex; align-items: baseline; gap: 0.7rem; margin: 0 0 0.3rem; font-size: 1.25rem; }
+.todo-item h3::before { content: counter(todo) "."; color: var(--amber); }
+.todo-risk {
+  margin-left: auto;
+  padding: 0.05rem 0.6rem;
+  border: 2px solid var(--amber);
+  border-radius: 999px;
+  color: var(--amber);
+  font-size: 0.95rem;
+  white-space: nowrap;
+}
+.todo-why { margin: 0 0 0.6rem; font-size: 1.02rem; color: var(--muted); }
+.todo-steps { display: grid; gap: 0.45rem; margin: 0; padding-left: 1.6rem; font-size: 1.08rem; }
+.todo-steps li::marker { color: var(--amber); font-weight: 700; }
+.todo code { padding: 0.05rem 0.3rem; background: var(--code); border-radius: 0.25rem; font-size: 0.95em; }
+.todo-opt {
+  padding: 0 0.4rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 0.3rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.todo-cmd {
+  margin: 0.35rem 0 0;
+  padding: 0.45rem 0.7rem;
+  background: var(--code);
+  border-radius: 0.4rem;
+  font-size: max(0.9rem, 14px);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.todo-note { margin: 0.3rem 0 0; color: var(--amber); font-size: 0.98rem; }
+
 /* the attack, before and after */
 .proof {
   display: flex;

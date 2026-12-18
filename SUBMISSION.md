@@ -2,7 +2,7 @@
 
 **Tagline:** Security fixes that come with proof: every patch has a test that fails before it and passes after it.
 
-**Links:** agent at https://github.com/paul-b-at/patchproof · demo target at https://github.com/paul-b-at/leaky-shop · example PR at https://github.com/paul-b-at/leaky-shop/pull/3
+**Links:** agent at https://github.com/paul-b-at/patchproof · demo target at https://github.com/paul-b-at/leaky-shop · example PR at https://github.com/paul-b-at/leaky-shop/pull/5
 
 ## Description
 
@@ -16,6 +16,8 @@ You don't have to take the tests' word for it. patchproof replays each attack ag
 
 You can also watch the checks say no. One switch plants a wrong SQL patch that looks like a fix, clearly labelled. patchproof rejects it on screen because its test passes on the vulnerable code, and then Grok writes the real one.
 
-In our latest live run, Grok wrote all four fixes and the PR opened in 36 seconds. Each fix is one commit with an evidence card. Risk drops from 30 to 3, not 0, because the leaked key is still in git history and must be rotated.
+In four live runs today the PR opened in 33 to 48 seconds. Grok wrote all four fixes in three of them. In the fourth, its own test for one fix was broken, so patchproof rejected that patch and used the template fix. Each fix is one commit with an evidence card.
+
+Risk drops from 30 to 3, not 0, because the leaked key is still in git history. patchproof does not stop there: the run ends with a "Still to do" checklist that names the commit where the key entered the history and lists the steps to cancel it, plus every setting the fixes now need.
 
 It runs as a CLI, from Grok Build, or from a localhost dashboard with an offline replay. A `doctor` command checks GitHub, Grok and the network before a demo, and patchproof scans its own source clean.

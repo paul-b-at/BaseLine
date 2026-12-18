@@ -23,6 +23,7 @@ import { runGrok } from "./grok.ts";
 import { RULES, redactText, riskOf, ruleById, scan, secretLiterals } from "./rules.ts";
 import { describeAttack, probe } from "./proof.ts";
 import { applyPlanted, applyTemplate, oracleTest } from "./templates.ts";
+import { buildTodo, type Failure } from "./todo.ts";
 import { rescan, runSuite, runTestFile, runTypecheck } from "./verify.ts";
 import type { Config } from "./config.ts";
 import type {
@@ -66,6 +67,7 @@ interface Verified {
 
 interface FixOutcome {
   finding: Finding;
+  attempts?: AttemptRecord[];
   card?: EvidenceCard; // display copy: secrets redacted
   rawDiff?: string;
   reason?: string;
@@ -202,9 +204,12 @@ export class Engine extends EventEmitter {
       // One fix per rule per run: the regression test path is per rule.
       const seen = new Set<RuleId>();
       const toFix: Finding[] = [];
+      const failures = new Map<string, Failure>(); // why a finding is still open, for the to-do list
       for (const f of findings) {
         if (seen.has(f.ruleId)) {
-          this.send({ type: "fix.failed", findingId: f.id, reason: `Skipped: another ${f.ruleId} finding is being fixed in this run. Run again after merging.` });
+          const reason = `Skipped: another ${f.ruleId} finding is being fixed in this run. Run again after merging.`;
+          failures.set(f.id, { reason, attempts: [] });
+          this.send({ type: "fix.failed", findingId: f.id, reason });
         } else {
           seen.add(f.ruleId);
           toFix.push(f);
@@ -231,10 +236,15 @@ export class Engine extends EventEmitter {
       const cards: EvidenceCard[] = [];
       let risk = summary.riskBefore;
       for (const o of outcomes.sort((a, b) => order(a.finding.ruleId) - order(b.finding.ruleId))) {
-        if (!o.card || !o.rawDiff) continue;
+        if (!o.card || !o.rawDiff) {
+          failures.set(o.finding.id, { reason: o.reason ?? "not fixed", attempts: o.attempts ?? [] });
+          continue;
+        }
         const applied = await applyPatch(intDir, o.rawDiff);
         if (applied.code !== 0) {
-          this.send({ type: "fix.failed", findingId: o.finding.id, reason: `Patch did not apply on top of the other fixes: ${applied.stderr.trim()}` });
+          const reason = `Patch did not apply on top of the other fixes: ${applied.stderr.trim()}`;
+          failures.set(o.finding.id, { reason, attempts: [] });
+          this.send({ type: "fix.failed", findingId: o.finding.id, reason });
           continue;
         }
         const rule = ruleById(o.finding.ruleId);
@@ -255,6 +265,10 @@ export class Engine extends EventEmitter {
       ]);
       this.send({ type: "final", suite, typecheck, remainingFindings: after.findings.length, riskAfter: risk });
 
+      // ---- what is left for a person to do ----
+      const todo = await buildTodo({ repo, base, findings, cards, failures, visibility: gh?.visibility }).catch(() => []);
+      if (todo.length) this.send({ type: "todo", items: todo, riskLeft: risk });
+
       // ---- pull request ----
       if (!opts.pr) {
         this.send({ type: "pr.skipped", reason: `PR disabled. Fixes are committed on local branch ${branch}.` });
@@ -269,7 +283,7 @@ export class Engine extends EventEmitter {
           typecheck.summary,
           `Rescan: ${after.findings.length} finding${after.findings.length === 1 ? "" : "s"} remaining`,
         ];
-        const body = prBody(cards, { ...summary, durationMs: Date.now() - started }, finalChecks, this.config.productName);
+        const body = prBody(cards, { ...summary, durationMs: Date.now() - started }, finalChecks, this.config.productName, todo);
         const pr = await createPr(intDir, gh, branch, prTitle(cards), body);
         summary.prUrl = pr.url;
         this.send({ type: "pr.created", url: pr.url, number: pr.number, branch });
@@ -382,7 +396,7 @@ export class Engine extends EventEmitter {
     }
     const reason = `No candidate passed verification (${attempts.length} attempt${attempts.length === 1 ? "" : "s"}).`;
     this.send({ type: "fix.failed", findingId: f.id, reason });
-    return { finding: f, reason };
+    return { finding: f, reason, attempts };
   }
 
   // The proof: allowlist and content checks, red on the original code, then green + suite +

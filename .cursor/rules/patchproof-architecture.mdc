@@ -53,6 +53,7 @@ If no candidate passes, emit `fix.failed` and commit nothing for that finding. V
 - Every rule has a deterministic template fix with its own test, so a demo never depends on a model call. The evidence card's `source` says which one was used.
 - The dashboard binds to `127.0.0.1` only, checks the `Host` header, and runs only against the configured target. Replayed runs carry `replay: true` and are labelled as replays.
 - Probes (`src/proof.ts`) go only to a local copy of the target on `127.0.0.1`, started in a child process with `TEST_ENV` and an empty `HOME`. Their text reaches a terminal, a web page and a public PR, so it is stripped of control characters, redacted, cut short, and names record fields, never record values. Copyable commands are single-quoted with `shq()`.
+- The to-do list (`src/todo.ts`, the `todo` event) is fixed text per rule plus facts from git: no model writes it. A secret never goes on a command line or into a step; the history-rewrite command carries a placeholder.
 - `--sabotage` plants one labelled wrong patch (`source: "planted"`) to show a rejection. A planted patch is never accepted, whatever the checks say, and its rejection is not passed to Grok as feedback.
 - `reset` is the only destructive command: it closes patchproof PRs and deletes `patchproof/fix-*` branches. It must never touch the default branch or any other branch.
 

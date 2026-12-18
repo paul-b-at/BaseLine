@@ -1,18 +1,19 @@
 import { run } from "./exec.ts";
 import { ruleById } from "./rules.ts";
-import type { EvidenceCard, ProbeResult, RunSummary } from "./types.ts";
+import type { EvidenceCard, ProbeResult, RunSummary, TodoItem } from "./types.ts";
 
 export interface GithubInfo {
   nameWithOwner: string;
   owner: string;
   defaultBranch: string;
   viewer: string;
+  visibility?: string; // "PUBLIC", "PRIVATE" or "INTERNAL"
 }
 
 export async function githubInfo(repo: string): Promise<GithubInfo> {
-  const view = await run("gh", ["repo", "view", "--json", "nameWithOwner,owner,defaultBranchRef"], { cwd: repo, timeoutMs: 30_000 });
+  const view = await run("gh", ["repo", "view", "--json", "nameWithOwner,owner,defaultBranchRef,visibility"], { cwd: repo, timeoutMs: 30_000 });
   if (view.code !== 0) throw new Error(`Not a GitHub repository I can see (gh repo view failed): ${view.stderr.trim()}`);
-  const info = JSON.parse(view.stdout) as { nameWithOwner: string; owner: { login: string }; defaultBranchRef: { name: string } };
+  const info = JSON.parse(view.stdout) as { nameWithOwner: string; owner: { login: string }; defaultBranchRef: { name: string }; visibility?: string };
   const user = await run("gh", ["api", "user", "--jq", ".login"], { cwd: repo, timeoutMs: 30_000 });
   if (user.code !== 0) throw new Error("gh is not signed in (run gh auth login)");
   return {
@@ -20,6 +21,7 @@ export async function githubInfo(repo: string): Promise<GithubInfo> {
     owner: info.owner.login,
     defaultBranch: info.defaultBranchRef?.name ?? "main",
     viewer: user.stdout.trim(),
+    visibility: typeof info.visibility === "string" ? info.visibility.toUpperCase() : undefined,
   };
 }
 
@@ -132,7 +134,22 @@ function probeCell(r: ProbeResult): string {
   return `${r.exploited ? "🔴" : "🟢"} **${cell(r.status)}** · \`${cell(r.detail)}\``;
 }
 
-export function prBody(cards: EvidenceCard[], s: Omit<RunSummary, "prUrl">, finalChecks: string[], productName: string): string {
+// The to-do list as tick boxes. Its text is patchproof's own, plus names and paths in code spans.
+function todoSection(todo: TodoItem[], riskLeft: number): string[] {
+  const out = ["", `### Still to do${riskLeft > 0 ? ` (${riskLeft} risk point${riskLeft === 1 ? "" : "s"} left)` : ""}`, ""];
+  out.push("Merging this pull request does not finish the job. These steps need a person; tick them off as you go.");
+  todo.forEach((item, i) => {
+    out.push("", `**${i + 1}. ${item.title}**${item.risk ? ` · ${item.risk} risk point${item.risk === 1 ? "" : "s"}` : ""}`, "", item.why, "");
+    for (const step of item.steps) {
+      out.push(`- [ ] ${step.optional ? "*Optional.* " : ""}${step.text}`);
+      if (step.command) out.push("", ...fence(step.command, "sh").split("\n").map((l) => `  ${l}`));
+      if (step.note) out.push(`  > ${step.note}`);
+    }
+  });
+  return out;
+}
+
+export function prBody(cards: EvidenceCard[], s: Omit<RunSummary, "prUrl">, finalChecks: string[], productName: string, todo: TodoItem[] = []): string {
   const out: string[] = [];
   out.push(`## ${productName}: ${cards.length} security fix${cards.length === 1 ? "" : "es"}, each proven by a test`);
   out.push("");
@@ -165,7 +182,9 @@ export function prBody(cards: EvidenceCard[], s: Omit<RunSummary, "prUrl">, fina
     }
   }
   const residual = cards.filter((c) => c.residualNote);
-  if (residual.length) {
+  if (todo.length) {
+    out.push(...todoSection(todo, s.riskAfter));
+  } else if (residual.length) {
     out.push("");
     for (const c of residual) out.push(`> [!WARNING]\n> **Action needed (${c.title}):** ${c.residualNote}`);
   }

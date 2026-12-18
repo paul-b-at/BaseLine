@@ -9,7 +9,9 @@ Each card also shows the attack itself, sent to a local copy of your repo before
 | `GET /api/products?search=' OR 1=1 --` | 🔴 **200** · 4 rows came back, 1 of them hidden: "Internal Prototype" | 🟢 **200** · 0 rows came back |
 | `GET /api/admin/users` with no login | 🔴 **200** · 2 records returned to an anonymous visitor | 🟢 **401** · refused |
 
-Example pull request, opened by patchproof in 36 seconds: https://github.com/paul-b-at/leaky-shop/pull/3
+The pull request ends with what patchproof cannot do for you: a "Still to do" checklist with the steps for cancelling the leaked key and the settings the fixes now need.
+
+Example pull request, opened by patchproof in 34 seconds: https://github.com/paul-b-at/leaky-shop/pull/5. In that run Grok's own test for the secret fix was broken, so patchproof rejected that patch and used the template fix. The other three fixes are Grok's.
 
 ## The loop
 
@@ -25,6 +27,12 @@ For each finding, all findings in parallel:
 8. **Fallback.** If Grok's attempts fail, a deterministic template fix goes through the same checks. The evidence card records which one was accepted.
 9. **Record.** One JSON evidence card per finding: rule, CWE, file and line, redacted snippet, diff, red and green test output, the attack before and after, and risk before and after.
 10. **Commit and PR.** One commit per verified fix on a `patchproof/fix-<timestamp>` branch, never `main`. The combined branch is checked again, and then one PR opens with a body built from the cards. patchproof also posts a review with one comment on the changed line of each fix.
+11. **Still to do.** The run ends with a checklist of what is left for a person, shown in the CLI, the dashboard and the PR (as tick boxes):
+    - **The leaked key.** The commit and date it entered the history, whether the repository is public, and the steps: cancel it, set the new one, check the provider's logs, turn on secret scanning, and optionally remove it from history. That command is shown with a placeholder, never with the key.
+    - **New settings.** Every environment variable the accepted fixes read, taken from their diffs, with what happens if it is missing.
+    - **Unfixed findings.** If no patch passed the checks: why each attempt was rejected, and how to fix that rule by hand.
+
+    The steps are fixed text per rule plus facts from git. No model writes them.
 
 ## Why you can trust the result
 
@@ -34,7 +42,7 @@ For each finding, all findings in parallel:
 - **You can watch a rejection.** Grok usually gets all four fixes right, so the checks never have to say no. `--sabotage` (or **Plant a bad patch** in the dashboard) first tries one deliberately wrong SQL patch: it strips comment markers, keeps the string-built query, and ships a test that never attacks. The red step rejects it on screen, labelled as planted, and then the real fix runs. A planted patch can never be committed.
 - **Allowlist.** Each rule names the only files a fix may touch. A patch that wanders is rejected, however good it looks.
 - **Template fallback.** Every rule has a deterministic fix that goes through the same checks, so the demo does not depend on a model call succeeding. The card always says whether Grok or the template wrote the fix.
-- **Honest residual risk.** Removing a hardcoded key from the code does not revoke it. The secret fix keeps 3 of its 9 risk points, and the card and the PR say the key is still in git history and must be rotated.
+- **Honest residual risk.** Removing a hardcoded key from the code does not revoke it. The secret fix keeps 3 of its 9 risk points, and the "Still to do" checklist says exactly how to close them. The score stays at 3 afterwards: patchproof cannot check that a key was cancelled.
 
 ## Guardrails and scope
 
@@ -114,7 +122,7 @@ Grok Build also reads `.cursor/rules/*.mdc` on its own, so the same rules apply 
 
 ## Dashboard and replay
 
-`node src/cli.ts serve` opens a dashboard on http://127.0.0.1:4317. In **Live** mode, **Run audit** starts a real run (Grok and the PR can be switched off) and streams the same events the CLI prints: findings, the attack before and after, red and green results, evidence cards, commits, and the PR link. Each card has a **Copy command** button, so anyone can repeat the attack against a locally running copy. Each live run is recorded to `runs/last-live.jsonl`.
+`node src/cli.ts serve` opens a dashboard on http://127.0.0.1:4317. In **Live** mode, **Run audit** starts a real run (Grok and the PR can be switched off) and streams the same events the CLI prints: findings, the attack before and after, red and green results, evidence cards, commits, and the PR link. When the run ends, an amber **Still to do** bar names what is left for a person, and **Show the steps** opens the checklist. Each card has a **Copy command** button, so anyone can repeat the attack against a locally running copy. Each live run is recorded to `runs/last-live.jsonl`.
 
 **Replay** plays back a recorded run at 1×, 2×, 4× or 10× speed. It is the fallback when the Wi-Fi fails, and it is always labelled "REPLAY — recorded run". It plays `runs/demo.jsonl` if that file exists, and otherwise `runs/sample.jsonl`. With **Plant a bad patch** ticked it plays `runs/demo-planted.jsonl`, the recording of a run with the planted patch. To keep a good run, record it with `node src/cli.ts fix --record runs/demo.jsonl`.
 
@@ -146,7 +154,7 @@ Beforehand: `node src/cli.ts reset` to clear the previous PRs and branches, `nod
 5. **0:35** Point at one card as it goes red: the new test fails on the original code on an assertion. Then it goes green: the new test, the suite, the typecheck, the rescan and patchproof's own oracle test all pass. The attack row turns from "Attack works" to "Attack blocked".
 6. **0:55** Point at each card's source label, "Grok Build" or "Template fallback". The PR body repeats it for every fix.
 7. **1:05** Open the PR: the attack table at the top, one commit per finding on `patchproof/fix-…`, a review comment on the changed line of each fix, and `main` untouched.
-8. **1:20** Risk 30 → 3. "The 3 is the leaked key. It is still in git history, so it has to be rotated. We say so instead of pretending it is gone."
+8. **1:20** Risk 30 → 3. "The 3 is the leaked key. It is still in git history, so it has to be rotated. We say so instead of pretending it is gone." Press **Show the steps**: the commit where the key entered the history, and what to do about it.
 9. If the network fails at any point, press **Play the recorded run instead**, or switch to **Replay**. The banner says it is a recording.
 
 ## Limitations
@@ -156,5 +164,5 @@ Beforehand: `node src/cli.ts reset` to clear the previous PRs and branches, `nod
 - The rules are regular expressions over the source, not a full static analyser. They miss flaws that span files, and they can be fooled.
 - A fix is only as strong as its test. Red-to-green proves the test catches this flaw, not that the code has no others.
 - The attack replay sends one fixed request per rule. A blocked attack shows that this request no longer works, not that no other one does.
-- patchproof does not rewrite git history or rotate keys. It tells you to.
+- patchproof does not rewrite git history or rotate keys. It tells you how, step by step, and it cannot check that you did.
 - Live runs need network access for Grok and GitHub, and Grok must be signed in. Otherwise use `--no-grok` and `--no-pr`, or replay.

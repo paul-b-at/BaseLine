@@ -7,7 +7,7 @@ import { Engine } from "./engine.ts";
 import { run } from "./exec.ts";
 import { githubInfo } from "./github.ts";
 import { riskOf, scan } from "./rules.ts";
-import type { EngineEvent, Finding } from "./types.ts";
+import type { EngineEvent, Finding, TodoItem } from "./types.ts";
 
 const useColor = process.stdout.isTTY && !process.env.NO_COLOR;
 const c = (code: number) => (s: string) => (useColor ? `\x1b[${code}m${s}\x1b[0m` : s);
@@ -22,9 +22,31 @@ function printFinding(f: Finding): void {
 const short = (id: string) => `[${id.split(":")[0]}]`;
 const SOURCE: Record<string, string> = { grok: "Grok Build", template: "template", planted: "PLANTED BAD PATCH (demo)" };
 
+// The to-do list arrives before the PR; it is printed last, after "done".
+let pendingTodo: { items: TodoItem[]; riskLeft: number } | null = null;
+const spans = (text: string) => text.replace(/`([^`]*)`/g, (_m, c: string) => cyan(c));
+
+function printTodo(items: TodoItem[], riskLeft: number): void {
+  const left = riskLeft > 0 ? ` (${riskLeft} risk point${riskLeft === 1 ? "" : "s"} left)` : "";
+  console.log(bold(yellow(`\nStill to do${left}. These steps need a person:`)));
+  items.forEach((item, i) => {
+    console.log(`\n ${bold(`${i + 1}. ${item.title}`)}${item.risk ? yellow(`  · ${item.risk} risk point${item.risk === 1 ? "" : "s"}`) : ""}`);
+    console.log(dim(`    ${spans(item.why)}`));
+    for (const step of item.steps) {
+      console.log(`    ☐ ${step.optional ? dim("Optional. ") : ""}${spans(step.text)}`);
+      for (const line of (step.command ?? "").split("\n").filter(Boolean)) console.log(cyan(`        $ ${line}`));
+      if (step.note) console.log(yellow(`        ! ${step.note}`));
+    }
+  });
+}
+
 export function render(e: EngineEvent): void {
   switch (e.type) {
+    case "todo":
+      pendingTodo = { items: e.items, riskLeft: e.riskLeft };
+      break;
     case "run.start":
+      pendingTodo = null;
       console.log(bold(`\n▶ ${e.replay ? "REPLAY of a recorded run: " : ""}auditing ${e.repo}`) + dim(`  (Grok ${e.grok ? "on" : "off"}, PR ${e.pr ? "on" : "off"})`));
       break;
     case "preflight":
@@ -99,6 +121,8 @@ export function render(e: EngineEvent): void {
     case "run.done": {
       const s = e.summary;
       console.log(bold(`\n■ done in ${(s.durationMs / 1000).toFixed(1)} s: ${s.fixed}/${s.findings} fixed, risk ${s.riskBefore} → ${s.riskAfter}`) + (s.prUrl ? `\n  ${s.prUrl}` : ""));
+      if (pendingTodo) printTodo(pendingTodo.items, pendingTodo.riskLeft);
+      pendingTodo = null;
       break;
     }
     default:

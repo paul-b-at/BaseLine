@@ -74,6 +74,16 @@
       <div id="final-pr" class="final-pr"></div>
     </section>
 
+    <details id="todo" class="todo" hidden>
+      <summary>
+        <span id="todo-title" class="todo-title">Still to do</span>
+        <span id="todo-brief" class="todo-brief"></span>
+        <span class="todo-toggle" aria-hidden="true"></span>
+      </summary>
+      <p class="todo-lead">These steps need a person. patchproof cannot do them for you.</p>
+      <ol id="todo-list" class="todo-list"></ol>
+    </details>
+
     <section id="empty" class="empty">
       <p>Press <strong>Run audit</strong> to scan <span id="empty-target">the target repo</span>.</p>
       <p>For every flaw it finds, patchproof writes a test that fails on the current code, applies a minimal patch, shows the same test passing, re-runs the whole suite, the type check and the scanner, then commits the fix and opens a pull request.</p>
