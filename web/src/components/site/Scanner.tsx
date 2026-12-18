@@ -83,7 +83,7 @@ export function Scanner() {
   const risk = result ? riskOf(result.findings) : 0
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="mx-auto w-full max-w-7xl">
       <div className="mb-8 flex max-w-2xl flex-col gap-3">
         <h2 className="text-3xl font-semibold tracking-tight md:text-4xl">Try the scanner</h2>
         <p className="text-lg text-muted-foreground">
