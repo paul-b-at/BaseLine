@@ -15,6 +15,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import type { EngineEvent } from "../../../../src/types.ts"
 import { FindingCard, Rich } from "./FindingCard"
 import { ENTER, stagger, useCountTo } from "./motion"
+import { STATIC_BUILD, playRecording, recordingPath } from "./staticReplay"
 import { GOAL_SECONDS, allCards, applyEvent, elapsedSeconds, newRun, riskLabel, riskTone, segment, type Run } from "./state"
 
 type Mode = "live" | "replay"
@@ -27,9 +28,9 @@ export function Dashboard() {
   const [, bump] = useReducer((n: number) => n + 1, 0)
   const [running, setRunning] = useState(false)
   const [connLost, setConnLost] = useState(false)
-  const [names, setNames] = useState({ product: "BaseLine", target: "the target repo" })
-  const [recording, setRecording] = useState<string | null>(null)
-  const [mode, setMode] = useState<Mode>(() => (localStorage.getItem("baseline.mode") === "replay" ? "replay" : "live"))
+  const [names, setNames] = useState({ product: "BaseLine", target: STATIC_BUILD ? "leaky-shop" : "the target repo" })
+  const [recording, setRecording] = useState<string | null>(STATIC_BUILD ? recordingPath(false) : null)
+  const [mode, setMode] = useState<Mode>(() => (STATIC_BUILD || localStorage.getItem("baseline.mode") === "replay" ? "replay" : "live"))
   const [grok, setGrok] = useState(true)
   const [pr, setPr] = useState(true)
   const [sabotage, setSabotage] = useState(false)
@@ -38,6 +39,7 @@ export function Dashboard() {
   const [todoOpen, setTodoOpen] = useState(false)
   const [now, setNow] = useState(() => Date.now())
   const runningRef = useRef(false)
+  const playback = useRef<AbortController | null>(null)
 
   const run = runRef.current
 
@@ -98,10 +100,13 @@ export function Dashboard() {
         }
       }
     }
-    void refreshState()
-    connect()
     const timer = setInterval(() => setNow(Date.now()), 100)
+    if (!STATIC_BUILD) {
+      void refreshState()
+      connect()
+    }
     return () => {
+      playback.current?.abort()
       source?.close()
       clearTimeout(retry)
       clearInterval(timer)
@@ -113,8 +118,36 @@ export function Dashboard() {
     localStorage.setItem("baseline.mode", m)
   }
 
+  // Public build: play the recording in the browser instead of asking a server.
+  const playInBrowser = async () => {
+    const ctrl = new AbortController()
+    playback.current = ctrl
+    runRef.current = newRun(true)
+    runningRef.current = true
+    setRunning(true)
+    setTodoOpen(false)
+    setRecording(recordingPath(sabotage))
+    bump()
+    try {
+      await playRecording(sabotage, Number(speed) || 1, (e) => {
+        applyEvent(runRef.current, e)
+        bump()
+      }, ctrl.signal)
+    } catch (err) {
+      runRef.current.error = err instanceof Error ? err.message : String(err)
+      runRef.current.status = "The recording could not be played."
+    } finally {
+      runningRef.current = false
+      setRunning(false)
+      const r = runRef.current
+      if (r.startTs && !r.endTs) r.endTs = Date.now()
+      bump()
+    }
+  }
+
   const startRun = async (forceMode?: Mode) => {
     if (running) return
+    if (STATIC_BUILD) return playInBrowser()
     const m = forceMode ?? mode
     const body = m === "live" ? { mode: m, grok, pr, sabotage } : { mode: m, speed: Number(speed) || 1, sabotage }
     setStarting(true)
@@ -166,7 +199,11 @@ export function Dashboard() {
             Auditing <strong className="font-semibold text-foreground">{names.target}</strong>
             {run.branch}
           </CardTitle>
-          <CardDescription>Live runs change a fix branch and open a pull request. Replays change nothing.</CardDescription>
+          <CardDescription>
+            {STATIC_BUILD
+              ? "This public copy plays real recorded runs of BaseLine, in your browser. Live runs need the BaseLine server on a laptop signed in to GitHub."
+              : "Live runs change a fix branch and open a pull request. Replays change nothing."}
+          </CardDescription>
           <CardAction className="text-right">
             <p className={`text-4xl font-semibold tabular-nums transition-colors duration-200 ${elapsed > GOAL_SECONDS ? "text-destructive" : ""}`}>
               {elapsed.toFixed(1)}
@@ -195,7 +232,7 @@ export function Dashboard() {
               disabled={disabled}
               aria-label="Run mode"
             >
-              <ToggleGroupItem value="live">
+              <ToggleGroupItem value="live" disabled={STATIC_BUILD} title={STATIC_BUILD ? "Live runs need the BaseLine server on a laptop signed in to GitHub" : undefined}>
                 <RadioIcon data-icon="inline-start" />
                 Live
               </ToggleGroupItem>
@@ -295,7 +332,7 @@ export function Dashboard() {
         <Card className={`bg-muted/40 ring-0 ${ENTER}`}>
           <CardContent className="flex flex-col gap-3 text-muted-foreground">
             <p className="text-lg text-foreground">
-              Press <strong>Run audit</strong> to scan {names.target}.
+              Press <strong>Run audit</strong> to {STATIC_BUILD ? "play a real recorded run on" : "scan"} {names.target}.
             </p>
             <p>
               For every flaw it finds, BaseLine writes a test that fails on the current code, applies a minimal patch, shows the same test passing,

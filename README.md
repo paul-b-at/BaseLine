@@ -120,6 +120,10 @@ BaseLine's own fix step is also a Grok Build workflow: `src/grok.ts` runs `grok 
 
 Grok Build also reads `.cursor/rules/*.mdc` on its own, so the same rules apply in a Grok session in this folder.
 
+## Public demo (Vercel)
+
+`web/` also builds a public, static copy of the page: `cd web && npm run build:static` writes `web/dist`. It has no server behind it, so **Run audit** plays the real recorded runs (`runs/demo.jsonl`, and `runs/demo-planted.jsonl` with **Plant a bad patch**) in the browser, at the chosen speed; Live is switched off there. To deploy, import the repo in Vercel and set **Root Directory** to `web`; `web/vercel.json` sets the build command and output folder. Live runs need `node src/cli.ts serve` on a laptop signed in to GitHub, as below.
+
 ## Dashboard and replay
 
 `node src/cli.ts serve` opens the BaseLine page on http://127.0.0.1:4317: a short explanation of the method with the live dashboard in the middle. It is a React page built from shadcn/ui components (source in `web/`, built into `public-web/`, which is committed, so `serve` needs no build step and works offline). Its status colours come from Sanzo Wada's *A Dictionary of Color Combinations*. `serve --classic` shows the earlier plain HTML page in `public/`. In **Live** mode, **Run audit** starts a real run (Grok and the PR can be switched off) and streams the same events the CLI prints: findings, the attack before and after, red and green results, evidence cards, commits, and the PR link. When the run ends, an amber **Still to do** bar names what is left for a person, and **Show the steps** opens the checklist. Each card has a **Copy command** button, so anyone can repeat the attack against a locally running copy. Each live run is recorded to `runs/last-live.jsonl`.
