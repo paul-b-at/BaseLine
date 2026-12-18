@@ -1,0 +1,23 @@
+{
+  "productName": "patchproof",
+  "target": "../leaky-shop",
+  "app": {
+    "module": "src/app.ts",
+    "factory": "createApp"
+  },
+  "commands": {
+    "testSuite": "npm test",
+    "testFile": "node --disable-warning=ExperimentalWarning --test --test-reporter=tap",
+    "typecheck": "npx --no-install tsc --noEmit"
+  },
+  "grok": {
+    "enabled": true,
+    "model": "grok-4.7",
+    "reasoningEffort": "low",
+    "timeoutMs": 60000,
+    "retries": 0,
+    "maxTurns": 20
+  },
+  "branchPrefix": "patchproof/fix",
+  "dashboardPort": 4317
+}

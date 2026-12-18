@@ -1,0 +1,25 @@
+{
+  "name": "patchproof",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Defensive code-to-PR security auditor: finds flaws, writes minimal patches, proves each fix with red-to-green tests, opens a pull request.",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "patchproof": "src/cli.ts"
+  },
+  "scripts": {
+    "scan": "node src/cli.ts scan",
+    "fix": "node src/cli.ts fix",
+    "serve": "node src/cli.ts serve",
+    "reset": "node src/cli.ts reset",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  }
+}

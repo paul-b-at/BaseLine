@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>patchproof</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body class="mode-live">
+  <header class="topbar">
+    <div class="brand">
+      <h1 id="product">patchproof</h1>
+      <p class="target">Auditing <strong id="target">the target repo</strong><span id="branch"></span></p>
+    </div>
+
+    <form class="controls" id="controls">
+      <fieldset class="mode">
+        <legend class="sr-only">Run mode</legend>
+        <label><input type="radio" name="mode" value="live" checked><span>Live</span></label>
+        <label><input type="radio" name="mode" value="replay"><span>Replay</span></label>
+      </fieldset>
+      <label class="check live-only"><input type="checkbox" id="opt-grok" checked> Grok</label>
+      <label class="check live-only"><input type="checkbox" id="opt-pr" checked> Open PR</label>
+      <label class="check replay-only">Speed
+        <select id="opt-speed">
+          <option value="1">1×</option>
+          <option value="2">2×</option>
+          <option value="4">4×</option>
+          <option value="10">10×</option>
+        </select>
+      </label>
+      <button type="submit" id="run">Run audit</button>
+    </form>
+
+    <div class="timer" id="timer">
+      <span class="elapsed"><span id="elapsed">0.0</span><span class="unit">s</span></span>
+      <span class="goal">goal: under 90 s</span>
+    </div>
+  </header>
+
+  <div id="conn" class="conn" hidden>Lost the connection to the dashboard server. Reconnecting…</div>
+  <div id="replay-banner" class="replay-banner" hidden>
+    <strong>REPLAY — recorded run</strong>
+    <span id="replay-src">This is a playback of an earlier run, not a live one.</span>
+  </div>
+
+  <main>
+    <section class="risk" aria-label="Risk">
+      <div class="risk-figures">
+        <span id="risk-before" class="risk-before">–</span>
+        <span class="risk-arrow" aria-hidden="true">→</span>
+        <span id="risk-now" class="risk-now">–</span>
+        <span id="risk-label" class="risk-label">risk points</span>
+      </div>
+      <div id="risk-bar" class="risk-bar" role="img" aria-label="Risk by finding"></div>
+    </section>
+
+    <p id="status" class="status" aria-live="polite">Ready.</p>
+
+    <section id="error" class="error" hidden>
+      <h2>The run stopped with an error</h2>
+      <pre id="error-msg"></pre>
+    </section>
+
+    <section id="final" class="final" hidden>
+      <ul class="final-checks" id="final-checks"></ul>
+      <div id="final-pr" class="final-pr"></div>
+    </section>
+
+    <section id="empty" class="empty">
+      <p>Press <strong>Run audit</strong> to scan <span id="empty-target">the target repo</span>.</p>
+      <p>For every flaw it finds, patchproof writes a test that fails on the current code, applies a minimal patch, shows the same test passing, re-runs the whole suite, the type check and the scanner, then commits the fix and opens a pull request.</p>
+    </section>
+
+    <section id="cards" class="cards" aria-label="Findings"></section>
+  </main>
+</body>
+</html>

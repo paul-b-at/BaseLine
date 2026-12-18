@@ -1,0 +1,57 @@
+---
+description: Architecture, verification order and guardrails for developing patchproof itself (engine, CLI, dashboard, replay). Read before changing anything under src/.
+globs: src/**
+alwaysApply: false
+---
+
+# patchproof architecture
+
+patchproof is a defensive agent. It scans a repo the signed-in `gh` user owns with deterministic rules, has Grok Build (or a template) write a regression test and a minimal patch per finding, proves each fix red-to-green, commits one fix per finding on a fix branch, and opens one PR.
+
+## One event stream, four consumers
+
+- `src/types.ts` defines `EngineEvent`. It is the contract between the engine, the CLI renderer (`render` in `src/cli.ts`), the dashboard (SSE in `src/dashboard.ts`), and the JSONL recorder and replay (`src/recorder.ts`, `src/replay.ts`).
+- The engine emits `EngineEventInput`; `runId` and `ts` are added when the event is sent.
+- Add new fields as optional. Do not rename or remove an event type or field unless the same change updates every consumer. Recordings in `runs/` (`sample.jsonl`, `demo.jsonl`) must still replay.
+- Front ends only render events. Engine logic never lives in `cli.ts` or `dashboard.ts`.
+
+## No build step, no runtime dependencies
+
+- Node 24 runs `.ts` directly through type stripping. `tsc --noEmit` is only a static check.
+- Relative imports end in `.ts`; type-only imports use `import type`; no enums, namespaces or constructor parameter properties.
+- Use Node built-ins only (`node:child_process`, `node:http`, `node:fs`, `node:test`). `devDependencies` hold only `typescript` and `@types/node`. Do not add packages.
+- The dashboard is static files in `public/`, served by `node:http`, with live updates over plain SSE.
+- Names, paths, commands, timeouts and the port come from `patchproof.config.json` through `loadConfig()`. Never hard-code the target repo, the product name, the owner or the port.
+
+## Detection is deterministic
+
+- A finding comes only from a `Rule` in `src/rules.ts`, with file and line evidence. An LLM never decides whether something is a finding.
+- Snippets are redacted with `redact()` before they reach any event, card or PR body.
+- Risk is fixed weights per rule, summed over open findings: hardcoded-secret 9, admin-route-no-auth 8, sql-injection 9, insecure-cors-headers 4 (30 in total). The secret's `residualWeight` is 3 because the key is still in git history and must be rotated. Never report it as zero.
+
+## Verification order, per finding (`Engine.verify`)
+
+Each finding is fixed in its own git worktree, in parallel. Each candidate (Grok attempt 1, Grok retry, then the template) must pass, in order:
+
+1. Allowlist: every changed file is in `rule.allowedFiles(finding)`, the test exists at `rule.testFile`, and at least one non-test file changed.
+2. Red: the new test alone, on the original code, must fail with an assertion (`TestReport.assertionFailure`).
+3. Green: the whole patch applied; the new test passes.
+4. Suite, `tsc --noEmit` and a rescan of that rule all pass.
+
+Why the red step exists: it proves the test detects the flaw. A test that passes on vulnerable code proves nothing, and one that fails because it cannot load (import or syntax error) proves nothing either. Never skip or weaken it.
+
+If no candidate passes, emit `fix.failed` and commit nothing for that finding. Verified diffs are then applied in rule order on the fix branch, one commit each. The combined branch is checked again (suite, typecheck, rescan), and the PR opens only if it passes.
+
+## Guardrails (do not weaken)
+
+- Owner check: preflight refuses a repo whose GitHub owner is not the signed-in `gh` user. There is no bypass flag; do not add one.
+- Never commit to or push the default branch. Fixes go to `<branchPrefix>-<timestamp>` (`patchproof/fix-...`). One commit per finding, one PR.
+- Grok lockdown (`src/grok.ts`): `--tools Read,Write,StrReplace,Grep,Glob` (never `Shell` or `Execute`), `--disable-web-search`, `--no-memory`, `--no-subagents`, `--cwd` set to the finding's worktree, the config timeout (60 s, `grok-4.7` at low reasoning effort), no retry. Because the call also passes `--always-approve`, the tool list is the real boundary: never widen it.
+- `.cursor/rules/security-fixes.mdc` is sent to Grok with `--rules` on every call. Keep its per-rule guidance in step with the prompt hints in `src/grok.ts` and the fixes in `src/templates.ts`.
+- Every rule has a deterministic template fix with its own test, so a demo never depends on a model call. The evidence card's `source` says which one was used.
+- The dashboard binds to `127.0.0.1` only, checks the `Host` header, and runs only against the configured target. Replayed runs carry `replay: true` and are labelled as replays.
+- `reset` is the only destructive command: it closes patchproof PRs and deletes `patchproof/fix-*` branches. It must never touch the default branch or any other branch.
+
+## Adding a rule
+
+Add the id to `RuleId`, implement `Rule` (detect, weight, residualWeight, testFile, allowedFiles), add a template fix and test in `src/templates.ts`, add prompt hints in `src/grok.ts`, and add the rule's section to `security-fixes.mdc`.

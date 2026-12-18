@@ -1,0 +1,137 @@
+---
+description: How to write a minimal, test-proven security fix in a target repo (Node 24 + TypeScript + Express). patchproof passes this text to Grok with --rules for every fix. Not for developing patchproof itself.
+globs: test/security/**/*.test.ts,src/middleware/**/*.ts
+alwaysApply: false
+---
+
+# Writing a security fix
+
+You fix ONE security finding in a Node 24 + TypeScript + Express repo. The task gives the rule id, the file and line, the allowed files, and the test path. A deterministic scanner confirmed the finding: do not re-judge it, and do not fix anything else.
+
+## What you deliver
+
+1. A regression test at `test/security/<rule-id>.test.ts`.
+2. The smallest patch that makes that test pass.
+
+Nothing else. No refactoring, renaming, reformatting, unrelated comments, README changes, or `package.json` changes.
+
+## How your work is checked, in this order
+
+1. Every changed file must be in the task's allowed list, the test file must exist, and at least one non-test file must change. Otherwise the whole fix is rejected.
+2. Your test runs alone on the UNPATCHED code. It must FAIL through an `assert` call. A test that passes, crashes, hits an import or syntax error, or times out is rejected.
+3. Your patch is applied. Your test must pass, the existing suite (`npm test`) must pass, `tsc --noEmit` must be clean (it checks `src/` and `test/` in strict mode), and the scanner must no longer report the finding.
+
+## Hard rules
+
+- Create or change only the allowed files listed in the task.
+- Never edit or delete existing tests. `test/baseline.test.ts` must keep passing unchanged: `/health` returns `{ ok: true }`, `/api/products` lists only visible products, and `?search=duck` returns `Rubber Duck`.
+- Add no dependencies. Use Node built-ins and the packages already in `package.json`.
+- Do not run shell commands. You have file tools only, so you cannot run the tests. Read the unpatched code and make sure your test fails on it by assertion.
+- Work fast: there is a 60-second limit. Read the files named in the task and nothing else unless you must. Do not explore the repo. When done, reply with one short sentence.
+- Never write a secret value into any file, including tests, comments and `.env.example`.
+
+## Node 24 type stripping
+
+Node runs the `.ts` files directly, with no build step.
+
+- Relative imports end in `.ts`: `import { db } from "../db.ts";`
+- Type-only imports use `import type`: `import type { Request, Response, NextFunction } from "express";`
+- Only erasable syntax: no `enum`, no `namespace`, no constructor parameter properties, no decorators.
+- Code must pass `tsc --noEmit` in strict mode: no implicit `any`; cast `res.json()` results and `server.address()`.
+
+## Writing the test
+
+- Use `node:test` (`import { test } from "node:test";`), `node:assert/strict` (`import assert from "node:assert/strict";`) and the built-in `fetch`. No other test libraries.
+- Import only modules that already exist before your patch: `../../src/app.ts`, `../../src/config.ts` (secret rule only), and Node built-ins. Never import a file your patch creates: on the unpatched code that is an import error, not a red test. Test new middleware through HTTP requests.
+- Do not import `test/helpers.ts`. Start the app with this helper, copied into the test file as is:
+
+```ts
+import type { AddressInfo } from "node:net";
+import { createApp } from "../../src/app.ts";
+
+async function withServer(fn: (base: string) => Promise<void>): Promise<void> {
+  const server = createApp().listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", () => resolve()));
+  const { port } = server.address() as AddressInfo;
+  try {
+    await fn(`http://127.0.0.1:${port}`);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+}
+```
+
+- One `test()` per behaviour, named after it, e.g. `test("rejects requests without a token (401)", ...)`.
+- Each test file runs in its own process, so setting `process.env` at the top of a test file is safe.
+
+## Per-rule fixes
+
+### hardcoded-secret (CWE-798)
+
+Allowed files: `src/config.ts`, `.env.example`, `test/security/hardcoded-secret.test.ts`.
+
+Fix:
+- In `src/config.ts`, replace the literal with `process.env.<NAME> ?? ""`. Use the variable name the task gives. If it gives none, convert the key to upper snake case: `paymentApiKey` becomes `PAYMENT_API_KEY`.
+- Replace the comment above that line with: `// Loaded from the environment (see .env.example). The old key is in git history: rotate it.`
+- Add the line `<NAME>=` (empty value) to `.env.example`. Create the file if it does not exist.
+
+Test:
+- Read every file under `src/` recursively with `node:fs` and assert that none matches any of the secret patterns the task lists. Copy the patterns as regex literals; never paste the secret itself. Locate `src/` from the test file, not the working directory: `fileURLToPath(new URL("../../src", import.meta.url))`, then `readdirSync(dir, { recursive: true, encoding: "utf8" })`.
+- Set `process.env.<NAME> = "value-from-env"`, THEN load the config with `const { config } = await import("../../src/config.ts");`, and assert that the key equals `"value-from-env"`. Static imports run before any other code, so the config must be loaded with a dynamic `import()` after the assignment.
+
+### admin-route-no-auth (CWE-306)
+
+Allowed files: `src/middleware/requireAdmin.ts` (new), `src/routes/admin.ts`, `test/security/admin-route-no-auth.test.ts`.
+
+Fix:
+- Create `src/middleware/requireAdmin.ts` exporting `requireAdmin(req: Request, res: Response, next: NextFunction): void`.
+- Take the token from the `Authorization: Bearer <token>` header. Read `process.env.ADMIN_TOKEN` inside the function on every request, not when the module loads.
+- Header missing or not `Bearer <token>`, or `ADMIN_TOKEN` unset or empty: respond `401` with `{ error: "authentication required" }`. Fail closed.
+- Token wrong: respond `403` with `{ error: "forbidden" }`.
+- Token correct: call `next()`.
+- Compare with `timingSafeEqual` from `node:crypto` on two Buffers. Check the lengths first, because `timingSafeEqual` throws when they differ.
+- In `src/routes/admin.ts`, add `requireAdmin` as the first handler of EACH admin route: `adminRouter.get("/api/admin/users", requireAdmin, (_req, res) => { ... })`. Do not use `adminRouter.use(requireAdmin)`: the router is mounted at `/`, so that would also guard unrelated paths.
+
+Test:
+- At the top of the file, set `process.env.ADMIN_TOKEN = "test-admin-token";`.
+- `GET /api/admin/users` with no `Authorization` header returns 401.
+- The same request with `Authorization: Bearer wrong-token` returns 403.
+- The same request with `Authorization: Bearer test-admin-token` returns 200 and an array.
+
+### insecure-cors-headers (CWE-942, CWE-693)
+
+Allowed files: `src/middleware/securityHeaders.ts` (new), `src/app.ts`, `test/security/insecure-cors-headers.test.ts`.
+
+Fix:
+- Create `src/middleware/securityHeaders.ts` with two exports:
+  - `export const allowedOrigins: string[]`, built from `process.env.CORS_ORIGINS` (comma-separated, trimmed, empty entries dropped), defaulting to `["http://localhost:5173"]`. It must be an array, not a function: `cors` treats a function as an origin callback, and requests would hang.
+  - `securityHeaders(req: Request, res: Response, next: NextFunction): void`, which sets these headers, then calls `next()`:
+    - `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`
+    - `Strict-Transport-Security: max-age=31536000; includeSubDomains`
+    - `X-Content-Type-Options: nosniff`
+    - `X-Frame-Options: DENY`
+    - `Referrer-Policy: no-referrer`
+- In `createApp()` in `src/app.ts`, import both, then:
+  - call `app.disable("x-powered-by")`;
+  - register `app.use(securityHeaders)` before every route;
+  - replace `cors()` with `cors({ origin: allowedOrigins })`.
+- A disallowed origin gets no `Access-Control-Allow-Origin` header. Do not throw or return an error for it, and keep requests without an `Origin` header working.
+- Do not add `helmet` or any other package.
+
+Test:
+- `GET /health` with `Origin: https://evil.example` returns 200, and `res.headers.get("access-control-allow-origin")` is `null`.
+- `GET /health` with `Origin: http://localhost:5173` returns that origin in `access-control-allow-origin`.
+- Each of the five headers above is present with exactly the value above, and `x-powered-by` is `null`.
+
+### sql-injection (CWE-89)
+
+Allowed files: `src/routes/products.ts`, `test/security/sql-injection.test.ts`.
+
+Fix:
+- Replace the interpolated SQL with a `?` placeholder and pass the value as a parameter: `.prepare("SELECT id, name, price FROM products WHERE hidden = 0 AND name LIKE ? ORDER BY id").all(`%${search}%`)`.
+- Keep the `hidden = 0` filter, the selected columns and the ordering exactly as they are.
+- Do not escape quotes by hand or strip characters. The parameter is the fix.
+
+Test:
+- `GET /api/products?search=` + `encodeURIComponent("' OR 1=1 --")` returns 200 and a body deep-equal to `[]`.
+- `GET /api/products?search=` + `encodeURIComponent("O'Brien")` returns 200.
