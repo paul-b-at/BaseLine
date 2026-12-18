@@ -161,7 +161,11 @@ export function HowItWorks() {
         </TabsList>
 
         {steps.map((step) => (
-          <TabsContent key={step.value} value={step.value}>
+          <TabsContent
+            key={step.value}
+            value={step.value}
+            className="animate-in fade-in-0 slide-in-from-bottom-1 duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:slide-in-from-bottom-0"
+          >
             <Card>
               <CardHeader>
                 <CardTitle>{step.name}</CardTitle>
