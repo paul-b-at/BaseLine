@@ -1,0 +1,13 @@
+import { Router } from "express";
+import { db } from "../db.ts";
+
+export const productsRouter = Router();
+
+// Public product search. The search text is passed as a parameter, never pasted into SQL.
+productsRouter.get("/api/products", (req, res) => {
+  const search = String(req.query.search ?? "");
+  const rows = db
+    .prepare("SELECT id, name, price FROM products WHERE hidden = 0 AND name LIKE ? ORDER BY id")
+    .all(`%${search}%`);
+  res.json(rows);
+});

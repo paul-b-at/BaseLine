@@ -19,7 +19,7 @@ const columns: { title: string; links: FooterLink[] }[] = [
         external: true,
       },
       {
-        href: "https://github.com/paul-b-at/leaky-shop/pull/5",
+        href: "https://github.com/paul-b-at/leaky-shop/pull/7",
         label: "Example pull request",
         external: true,
       },

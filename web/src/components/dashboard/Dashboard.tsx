@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react"
-import { CheckIcon, ChevronDownIcon, CircleCheckIcon, CircleXIcon, ExternalLinkIcon, PlayIcon, RadioIcon, TriangleAlertIcon, WifiOffIcon } from "lucide-react"
+import { CheckIcon, ChevronDownIcon, CircleCheckIcon, CircleXIcon, ExternalLinkIcon, LinkIcon, PlayIcon, RadioIcon, TriangleAlertIcon, WifiOffIcon } from "lucide-react"
 
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -15,6 +15,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import type { EngineEvent } from "../../../../src/types.ts"
 import { FindingCard, Rich } from "./FindingCard"
 import { ENTER, stagger, useCountTo } from "./motion"
+import { linkSearch, readLink } from "./shareLink"
 import { STATIC_BUILD, playRecording, recordingPath } from "./staticReplay"
 import { GOAL_SECONDS, allCards, applyEvent, elapsedSeconds, newRun, riskLabel, riskTone, segment, type Run } from "./state"
 
@@ -30,16 +31,22 @@ export function Dashboard() {
   const [connLost, setConnLost] = useState(false)
   const [names, setNames] = useState({ product: "BaseLine", target: STATIC_BUILD ? "leaky-shop" : "the target repo" })
   const [recording, setRecording] = useState<string | null>(STATIC_BUILD ? recordingPath(false) : null)
-  const [mode, setMode] = useState<Mode>(() => (STATIC_BUILD || localStorage.getItem("baseline.mode") === "replay" ? "replay" : "live"))
+  // A shared link presets the options below (it wins over localStorage); it never starts a run.
+  const [linked] = useState(() => readLink(location.search, SPEEDS))
+  const [mode, setMode] = useState<Mode>(() =>
+    STATIC_BUILD ? "replay" : (linked.mode ?? (localStorage.getItem("baseline.mode") === "replay" ? "replay" : "live")),
+  )
   const [grok, setGrok] = useState(true)
   const [pr, setPr] = useState(true)
-  const [sabotage, setSabotage] = useState(false)
-  const [speed, setSpeed] = useState("1")
+  const [sabotage, setSabotage] = useState(linked.planted ?? false)
+  const [speed, setSpeed] = useState(linked.speed ?? "1")
   const [starting, setStarting] = useState(false)
   const [todoOpen, setTodoOpen] = useState(false)
+  const [copied, setCopied] = useState(false)
   const [now, setNow] = useState(() => Date.now())
   const runningRef = useRef(false)
   const playback = useRef<AbortController | null>(null)
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
   const run = runRef.current
 
@@ -116,6 +123,28 @@ export function Dashboard() {
   const chooseMode = (m: Mode) => {
     setMode(m)
     localStorage.setItem("baseline.mode", m)
+  }
+
+  // Keep the address bar in step with the options, so it is always a shareable link.
+  useEffect(() => {
+    const search = linkSearch(location.search, { mode, speed, planted: sabotage }, !STATIC_BUILD)
+    if (search !== location.search) history.replaceState(history.state, "", `${location.pathname}${search}${location.hash}`)
+  }, [mode, speed, sabotage])
+
+  useEffect(() => () => clearTimeout(copiedTimer.current), [])
+
+  const copyLink = async () => {
+    const url = `${location.origin}${location.pathname}${linkSearch(location.search, { mode, speed, planted: sabotage }, !STATIC_BUILD)}#console`
+    try {
+      if (!navigator.clipboard) throw new Error("no clipboard")
+      await navigator.clipboard.writeText(url)
+      setCopied(true)
+      clearTimeout(copiedTimer.current)
+      copiedTimer.current = setTimeout(() => setCopied(false), 1500)
+    } catch {
+      run.status = `Your browser blocked copying. Copy this link instead: ${url}`
+      bump()
+    }
   }
 
   // Public build: play the recording in the browser instead of asking a server.
@@ -281,9 +310,15 @@ export function Dashboard() {
               </TooltipContent>
             </Tooltip>
 
-            <Button type="submit" size="lg" className="ml-auto" disabled={disabled}>
-              {running ? "Running…" : "Run audit"}
-            </Button>
+            <div className="ml-auto flex items-center gap-2">
+              <Button type="button" variant="ghost" size="sm" onClick={() => void copyLink()} title="Copy a link that presets these options">
+                <LinkIcon data-icon="inline-start" />
+                {copied ? "Link copied" : "Copy link"}
+              </Button>
+              <Button type="submit" size="lg" disabled={disabled}>
+                {running ? "Running…" : "Run audit"}
+              </Button>
+            </div>
           </form>
         </CardContent>
         <CardFooter>
@@ -440,7 +475,7 @@ export function Dashboard() {
               </CardTitle>
               <CardDescription className="flex flex-wrap gap-2">
                 {todo.items.map((item, i) => (
-                  <Badge key={item.id} variant="outline">
+                  <Badge key={item.id} variant="outline" className="h-auto max-w-full text-left whitespace-normal">
                     {i + 1}. {item.title}
                   </Badge>
                 ))}

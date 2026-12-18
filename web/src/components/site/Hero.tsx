@@ -16,7 +16,7 @@ export function Hero() {
           Watch a live audit
         </a>
         <a
-          href="https://github.com/paul-b-at/leaky-shop/pull/5"
+          href="https://github.com/paul-b-at/leaky-shop/pull/7"
           target="_blank"
           rel="noopener noreferrer"
           className={buttonVariants({ variant: "outline", size: "lg" })}

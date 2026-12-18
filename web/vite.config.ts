@@ -7,7 +7,16 @@ import { defineConfig } from "vite"
 // server can list exactly what it serves.
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  resolve: { alias: { "@": path.resolve(__dirname, "./src") } },
+  resolve: {
+    alias: [
+      { find: "@", replacement: path.resolve(__dirname, "./src") },
+      // The "Try the scanner" box runs ../src/rules.ts in the browser. Its Node-only imports
+      // (used only by loadSources/scan, never by the page) point at small stubs.
+      { find: /^node:fs$/, replacement: path.resolve(__dirname, "./src/lib/node-stubs/fs.ts") },
+      { find: /^node:path$/, replacement: path.resolve(__dirname, "./src/lib/node-stubs/path.ts") },
+      { find: /^\.\/git\.ts$/, replacement: path.resolve(__dirname, "./src/lib/node-stubs/git.ts") },
+    ],
+  },
   build: {
     outDir: "../public-web",
     emptyOutDir: true,

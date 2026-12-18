@@ -82,17 +82,17 @@ function TestBlock({ report, kind }: { report: TestReport; kind: "red" | "green"
 function ProofRow({ label, result }: { label: string; result?: ProbeResult }) {
   if (!result) {
     return (
-      <div className="grid grid-cols-[8rem_1fr] gap-3 rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">
+      <div className="grid grid-cols-[auto_1fr] gap-3 rounded-md bg-muted sm:grid-cols-[8rem_1fr] px-3 py-2 text-sm text-muted-foreground">
         <span>{label}</span>
         <span>waiting for the patch…</span>
       </div>
     )
   }
   return (
-    <div className={`grid grid-cols-[8rem_9rem_1fr] gap-3 rounded-md px-3 py-2 text-sm ${REVEAL} ${result.exploited ? "bg-destructive/10" : "bg-success/10"}`}>
+    <div className={`grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-md px-3 py-2 text-sm sm:grid-cols-[8rem_9rem_1fr] sm:gap-3 ${REVEAL} ${result.exploited ? "bg-destructive/10" : "bg-success/10"}`}>
       <span className="font-medium">{label}</span>
       <span className={result.exploited ? "text-destructive" : "text-success"}>{result.exploited ? "Attack works" : "Attack blocked"}</span>
-      <span className="font-mono text-xs break-words">
+      <span className="col-span-2 min-w-0 font-mono text-xs break-words sm:col-span-1">
         <b>{result.status}</b> · {result.detail}
       </span>
     </div>

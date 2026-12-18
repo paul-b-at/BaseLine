@@ -11,7 +11,7 @@ Each card also shows the attack itself, sent to a local copy of your repo before
 
 The pull request ends with what BaseLine cannot do for you: a "Still to do" checklist with the steps for cancelling the leaked key and the settings the fixes now need.
 
-Example pull request, opened by BaseLine in 34 seconds: https://github.com/paul-b-at/leaky-shop/pull/5. In that run Grok's own test for the secret fix was broken, so BaseLine rejected that patch and used the template fix. The other three fixes are Grok's.
+Example pull request, opened by BaseLine in 34 seconds with all four fixes written by Grok: https://github.com/paul-b-at/leaky-shop/pull/7. In an earlier run (https://github.com/paul-b-at/leaky-shop/pull/5) Grok's own test for the secret fix was broken, so BaseLine rejected that patch and used the template fix.
 
 ## The loop
 
@@ -123,6 +123,8 @@ Grok Build also reads `.cursor/rules/*.mdc` on its own, so the same rules apply 
 ## Public demo (Vercel)
 
 `web/` also builds a public, static copy of the page: `cd web && npm run build:static` writes `web/dist`. It has no server behind it, so **Run audit** plays the real recorded runs (`runs/demo.jsonl`, and `runs/demo-planted.jsonl` with **Plant a bad patch**) in the browser, at the chosen speed; Live is switched off there. To deploy, import the repo in Vercel and set **Root Directory** to `web`; `web/vercel.json` sets the build command and output folder. Live runs need `node src/cli.ts serve` on a laptop signed in to GitHub, as below.
+
+A link such as `/?speed=10&planted=1` opens the page with those replay options set; the visitor still presses **Run audit**. The **Try the scanner** section runs BaseLine's four detection rules in the browser on pasted code, with nothing sent anywhere.
 
 ## Dashboard and replay
 

@@ -11,6 +11,7 @@ import {
 
 const links = [
   { href: "#console", label: "Live audit" },
+  { href: "#scanner", label: "Try the scanner" },
   { href: "#how", label: "How it works" },
   { href: "#safety", label: "Safety" },
   { href: "#faq", label: "FAQ" },
