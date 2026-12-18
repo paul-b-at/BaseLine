@@ -61,7 +61,7 @@ export function prBody(cards: EvidenceCard[], s: Omit<RunSummary, "prUrl">, fina
   out.push(`## ${productName}: ${cards.length} security fix${cards.length === 1 ? "" : "es"}, each proven by a test`);
   out.push("");
   out.push(
-    `Every fix below comes with a regression test that **failed on the original code** and **passes with the patch**. The whole existing test suite, the type check and a rescan also pass. Detection is rule-based, and no LLM judges the result.`,
+    `Every fix below comes with a regression test that **failed on the original code** and **passes with the patch**. The whole existing test suite, the type check and a rescan also pass, and every Grok-written fix also passed patchproof's own independent test for its rule. Detection is rule-based, and no LLM judges the result.`,
   );
   out.push("");
   out.push(`**Risk score: ${s.riskBefore} → ${s.riskAfter}**`);
