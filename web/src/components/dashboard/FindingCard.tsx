@@ -22,6 +22,9 @@ import {
   type StepState,
 } from "./state"
 
+const POP = "animate-in fade-in-0 zoom-in-50 duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:zoom-in-100"
+const REVEAL = "animate-in fade-in-0 slide-in-from-top-1 duration-250 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:slide-in-from-top-0"
+
 const SEVERITY_CLASS: Record<string, string> = {
   critical: "",
   high: "text-risk bg-risk/15",
@@ -29,8 +32,8 @@ const SEVERITY_CLASS: Record<string, string> = {
 }
 
 function StateIcon({ state }: { state: StepState | CheckState }) {
-  if (state === "done") return <CheckIcon data-icon="inline-start" />
-  if (state === "fail") return <XIcon data-icon="inline-start" />
+  if (state === "done") return <CheckIcon data-icon="inline-start" className={POP} />
+  if (state === "fail") return <XIcon data-icon="inline-start" className={POP} />
   if (state === "active") return <Loader2Icon data-icon="inline-start" className="animate-spin" />
   return <CircleIcon data-icon="inline-start" />
 }
@@ -39,7 +42,7 @@ function StepBadge({ state, label, title }: { state: StepState | CheckState; lab
   const cls =
     state === "done" ? "bg-success/15 text-success" : state === "active" ? "bg-info/15 text-info" : state === "fail" ? "" : "text-muted-foreground"
   return (
-    <Badge variant={state === "fail" ? "destructive" : state === "pending" ? "outline" : "secondary"} className={cls} title={title}>
+    <Badge variant={state === "fail" ? "destructive" : state === "pending" ? "outline" : "secondary"} className={`transition-colors duration-200 ${cls}`} title={title}>
       <StateIcon state={state} />
       {label}
     </Badge>
@@ -57,7 +60,7 @@ function TestBlock({ report, kind }: { report: TestReport; kind: "red" | "green"
         : `After the patch: still ${report.failed} of ${report.total} failing`
   const good = kind === "red" ? !report.ok : report.ok
   return (
-    <Alert variant={kind === "red" ? "destructive" : "default"} className={kind === "green" ? "text-success" : undefined}>
+    <Alert variant={kind === "red" ? "destructive" : "default"} className={`${REVEAL} ${kind === "green" ? "text-success" : ""}`}>
       {good ? kind === "red" ? <XIcon /> : <CheckIcon /> : <CircleAlertIcon />}
       <AlertTitle>{head}</AlertTitle>
       <AlertDescription>
@@ -86,7 +89,7 @@ function ProofRow({ label, result }: { label: string; result?: ProbeResult }) {
     )
   }
   return (
-    <div className={`grid grid-cols-[8rem_9rem_1fr] gap-3 rounded-md px-3 py-2 text-sm ${result.exploited ? "bg-destructive/10" : "bg-success/10"}`}>
+    <div className={`grid grid-cols-[8rem_9rem_1fr] gap-3 rounded-md px-3 py-2 text-sm ${REVEAL} ${result.exploited ? "bg-destructive/10" : "bg-success/10"}`}>
       <span className="font-medium">{label}</span>
       <span className={result.exploited ? "text-destructive" : "text-success"}>{result.exploited ? "Attack works" : "Attack blocked"}</span>
       <span className="font-mono text-xs break-words">
@@ -108,7 +111,7 @@ function Rich({ text }: { text: string }) {
 
 export { Rich }
 
-export function FindingCard({ c, now, speed, weightsExact }: { c: CardModel; now: number; speed: number; weightsExact: boolean }) {
+export function FindingCard({ c, now, speed, weightsExact, className }: { c: CardModel; now: number; speed: number; weightsExact: boolean; className?: string }) {
   const f = c.finding
   const [copied, setCopied] = useState(false)
   const diff = c.cardData ? parseDiff(c.cardData.diff, c.cardData.filesChanged) : null
@@ -126,7 +129,7 @@ export function FindingCard({ c, now, speed, weightsExact }: { c: CardModel; now
   const status = c.attempt && c.attempt.phase === "writing" ? workingText(c, now, speed) : c.status
 
   return (
-    <Card aria-label={f.title} className={c.phase === "committed" ? "ring-success/40" : c.phase === "failed" ? "ring-destructive/50" : undefined}>
+    <Card aria-label={f.title} className={`ring-0 ${className ?? ""}`}>
       <CardHeader>
         <CardTitle className="flex flex-wrap items-center gap-2 text-lg">
           <Badge variant={f.severity === "critical" ? "destructive" : "secondary"} className={SEVERITY_CLASS[f.severity]}>
@@ -244,7 +247,7 @@ export function FindingCard({ c, now, speed, weightsExact }: { c: CardModel; now
         {c.green ? <TestBlock report={c.green} kind="green" /> : null}
 
         {c.residualNote ? (
-          <Alert className="text-warning">
+          <Alert className={`text-warning ${REVEAL}`}>
             <TriangleAlertIcon />
             <AlertTitle>{c.residualNote}</AlertTitle>
           </Alert>

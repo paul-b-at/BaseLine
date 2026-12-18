@@ -200,7 +200,9 @@ export async function startDashboard(
       res.write("retry: 1500\n\n");
       send(res, { type: "reset" });
       send(res, { type: "status", running, mode });
-      for (const e of backlog) send(res, e);
+      // A page opened between runs starts empty: nothing plays until someone presses Run audit.
+      // A page opened during a run catches up on it.
+      if (running) for (const e of backlog) send(res, e);
       clients.add(res);
       req.on("close", () => clients.delete(res));
       return;
