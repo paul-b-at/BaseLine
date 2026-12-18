@@ -189,10 +189,10 @@ async function cmdReplay(config: Config, file: string | undefined, flags: Record
   return 0;
 }
 
-async function cmdServe(config: Config): Promise<number> {
+async function cmdServe(config: Config, flags: Record<string, string | boolean>): Promise<number> {
   const { startDashboard } = await import("./dashboard.ts");
-  const d = await startDashboard(config);
-  console.log(bold(`Dashboard: ${d.url}`) + dim("  (localhost only, Ctrl+C to stop)"));
+  const d = await startDashboard(config, { classic: flags.classic === true });
+  console.log(bold(`Dashboard: ${d.url}`) + dim(`  (page from ${d.page}/, localhost only, Ctrl+C to stop)`));
   await new Promise(() => undefined);
   return 0;
 }
@@ -272,7 +272,7 @@ const HELP = `patchproof: find security flaws, patch them, prove each fix with t
   node src/cli.ts scan [repo]                                   findings and risk score, no changes
   node src/cli.ts fix [repo] [--no-grok] [--no-pr] [--sabotage] [--record <file>]
   node src/cli.ts replay [file] [--speed N] [--sabotage]        replay a recorded run
-  node src/cli.ts serve                                         dashboard on http://127.0.0.1:4317
+  node src/cli.ts serve [--classic]                             dashboard on http://127.0.0.1:4317 (--classic: the plain page in public/)
   node src/cli.ts reset [repo]                                  close patchproof PRs, delete fix branches
   node src/cli.ts doctor [repo] [--quick]                       pre-demo check: GitHub, Grok, network, clean target
 
@@ -293,7 +293,7 @@ async function main(): Promise<number> {
     case "replay":
       return cmdReplay(config, positional[0], flags);
     case "serve":
-      return cmdServe(config);
+      return cmdServe(config, flags);
     case "doctor": {
       const { doctor } = await import("./doctor.ts");
       console.log(bold("\n▶ pre-demo check") + dim(flags.quick ? "  (quick: Grok is not asked a question)" : "  (asks Grok one question; --quick skips that)"));

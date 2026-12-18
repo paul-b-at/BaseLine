@@ -4,92 +4,350 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>patchproof</title>
+  <meta name="description" content="patchproof finds security flaws in a repository you own, proves each one with a failing test, patches it until the test passes, and opens a pull request with the evidence.">
   <link rel="icon" href="data:,">
+  <meta name="theme-color" content="#111314">
+  <link rel="preload" href="/fonts/google-sans-flex.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/inter-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/style.css">
   <script src="/app.js" defer></script>
+  <script src="/site.js" defer></script>
 </head>
 <body class="mode-live">
-  <header class="topbar">
-    <div class="brand">
-      <h1 id="product">patchproof</h1>
-      <p class="target">Auditing <strong id="target">the target repo</strong><span id="branch"></span></p>
+  <a class="skip" href="#console">Skip to the live audit</a>
+
+  <nav class="nav" id="nav" aria-label="Page">
+    <div class="wrap nav-inner">
+      <a class="logo" href="#top" aria-label="patchproof, back to top">
+        <svg class="logo-mark" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.5 3 4.3v5.2c0 4.2 3 7.6 7 9 4-1.4 7-4.8 7-9V4.3L10 1.5Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m6.6 10.2 2.3 2.3 4.6-4.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        patchproof
+      </a>
+      <ul class="nav-links">
+        <li><a href="#console">Live audit</a></li>
+        <li><a href="#how">How it works</a></li>
+        <li><a href="#safety">Safety</a></li>
+        <li><a href="#faq">FAQ</a></li>
+      </ul>
+      <a class="btn btn-primary btn-sm" href="https://github.com/paul-b-at/patchproof" target="_blank" rel="noopener">View on GitHub</a>
     </div>
+  </nav>
 
-    <form class="controls" id="controls">
-      <fieldset class="mode">
-        <legend class="sr-only">Run mode</legend>
-        <label><input type="radio" name="mode" value="live" checked><span>Live</span></label>
-        <label><input type="radio" name="mode" value="replay"><span>Replay</span></label>
-      </fieldset>
-      <label class="check live-only"><input type="checkbox" id="opt-grok" checked> Grok</label>
-      <label class="check live-only"><input type="checkbox" id="opt-pr" checked> Open PR</label>
-      <label class="check" title="First tries one deliberately wrong SQL patch, so you can watch the checks reject it. In Replay, plays the recording of such a run."><input type="checkbox" id="opt-sabotage"> Plant a bad patch</label>
-      <label class="check replay-only">Speed
-        <select id="opt-speed">
-          <option value="1">1×</option>
-          <option value="2">2×</option>
-          <option value="4">4×</option>
-          <option value="10">10×</option>
-        </select>
-      </label>
-      <button type="submit" id="run">Run audit</button>
-    </form>
-
-    <div class="timer" id="timer">
-      <span class="elapsed"><span id="elapsed">0.0</span><span class="unit">s</span></span>
-      <span class="goal">goal: under 90 s</span>
-    </div>
-  </header>
-
-  <div id="conn" class="conn" hidden>Lost the connection to the dashboard server. Reconnecting…</div>
-  <div id="replay-banner" class="replay-banner" hidden>
-    <strong>REPLAY — recorded run</strong>
-    <span id="replay-src">This is a playback of an earlier run, not a live one.</span>
-  </div>
-
-  <main>
-    <section class="risk" aria-label="Risk">
-      <div class="risk-figures">
-        <span id="risk-before" class="risk-before">–</span>
-        <span class="risk-arrow" aria-hidden="true">→</span>
-        <span id="risk-now" class="risk-now">–</span>
-        <span id="risk-label" class="risk-label">risk points</span>
+  <main id="top">
+    <header class="hero">
+      <div class="rays" aria-hidden="true"></div>
+      <div class="wrap hero-copy">
+        <h1 class="hero-title"><span class="w">Fix</span> <span class="w">the</span> <span class="w">flaw.</span> <span class="w">Prove</span> <span class="w">the</span> <span class="w">fix.</span></h1>
+        <p class="lead fade fade-1">patchproof finds security flaws in a repository you own, writes a test that fails on each one, patches the code until that test passes, and opens a pull request with the evidence.</p>
+        <div class="actions fade fade-2">
+          <a class="btn btn-primary" href="#console">Watch a live audit</a>
+          <a class="btn btn-secondary" href="https://github.com/paul-b-at/leaky-shop/pull/5" target="_blank" rel="noopener">See a real pull request</a>
+        </div>
       </div>
-      <div id="risk-bar" class="risk-bar" role="img" aria-label="Risk by finding"></div>
+    </header>
+
+    <!-- The live dashboard. app.js drives everything inside #console; keep its ids. -->
+    <section id="console" class="console-wrap fade fade-3" aria-label="Live audit">
+      <div class="frame">
+        <div class="console">
+          <header class="topbar">
+            <div class="brand">
+              <p id="product" class="product">patchproof</p>
+              <p class="target">Auditing <strong id="target">the target repo</strong><span id="branch"></span></p>
+            </div>
+
+            <form class="controls" id="controls">
+              <fieldset class="mode">
+                <legend class="sr-only">Run mode</legend>
+                <label><input type="radio" name="mode" value="live" checked><span>Live</span></label>
+                <label><input type="radio" name="mode" value="replay"><span>Replay</span></label>
+              </fieldset>
+              <label class="check live-only"><input type="checkbox" id="opt-grok" checked> Grok</label>
+              <label class="check live-only"><input type="checkbox" id="opt-pr" checked> Open PR</label>
+              <label class="check" title="First tries one deliberately wrong SQL patch, so you can watch the checks reject it. In Replay, plays the recording of such a run."><input type="checkbox" id="opt-sabotage"> Plant a bad patch</label>
+              <label class="check replay-only">Speed
+                <select id="opt-speed">
+                  <option value="1">1×</option>
+                  <option value="2">2×</option>
+                  <option value="4">4×</option>
+                  <option value="10">10×</option>
+                </select>
+              </label>
+              <button type="submit" id="run">Run audit</button>
+            </form>
+
+            <div class="timer" id="timer">
+              <span class="elapsed"><span id="elapsed">0.0</span><span class="unit">s</span></span>
+              <span class="goal">goal: under 90 s</span>
+            </div>
+          </header>
+
+          <div id="conn" class="conn" hidden>Lost the connection to the dashboard server. Reconnecting…</div>
+          <div id="replay-banner" class="replay-banner" hidden>
+            <strong>REPLAY — recorded run</strong>
+            <span id="replay-src">This is a playback of an earlier run, not a live one.</span>
+          </div>
+
+          <div class="console-body">
+            <section class="risk" aria-label="Risk">
+              <div class="risk-figures">
+                <span id="risk-before" class="risk-before">–</span>
+                <span class="risk-arrow" aria-hidden="true">→</span>
+                <span id="risk-now" class="risk-now">–</span>
+                <span id="risk-label" class="risk-label">risk points</span>
+              </div>
+              <div id="risk-bar" class="risk-bar" role="img" aria-label="Risk by finding"></div>
+            </section>
+
+            <p id="status" class="status" aria-live="polite">Ready.</p>
+
+            <section id="error" class="error" hidden>
+              <h2>The run stopped with an error</h2>
+              <pre id="error-msg"></pre>
+              <p id="error-fallback" class="error-fallback" hidden>
+                <button type="button" id="error-replay">Play the recorded run instead</button>
+                <span>A recording of an earlier live run. It needs no network and changes nothing.</span>
+              </p>
+            </section>
+
+            <section id="final" class="final" hidden>
+              <ul class="final-checks" id="final-checks"></ul>
+              <div id="final-pr" class="final-pr"></div>
+            </section>
+
+            <details id="todo" class="todo" hidden>
+              <summary>
+                <span id="todo-title" class="todo-title">Still to do</span>
+                <span id="todo-brief" class="todo-brief"></span>
+                <span class="todo-toggle" aria-hidden="true"></span>
+              </summary>
+              <p class="todo-lead">These steps need a person. patchproof cannot do them for you.</p>
+              <ol id="todo-list" class="todo-list"></ol>
+            </details>
+
+            <section id="empty" class="empty">
+              <p>Press <strong>Run audit</strong> to scan <span id="empty-target">the target repo</span>.</p>
+              <p>For every flaw it finds, patchproof writes a test that fails on the current code, applies a minimal patch, shows the same test passing, re-runs the whole suite, the type check and the scanner, then commits the fix and opens a pull request.</p>
+            </section>
+
+            <section id="cards" class="cards" aria-label="Findings"></section>
+          </div>
+        </div>
+      </div>
     </section>
 
-    <p id="status" class="status" aria-live="polite">Ready.</p>
+    <section id="how" class="section">
+      <div class="wrap">
+        <div class="heading">
+          <h2>Five steps, every one checked</h2>
+          <p>No step is taken on trust. A fix counts only when the checks after it pass.</p>
+        </div>
 
-    <section id="error" class="error" hidden>
-      <h2>The run stopped with an error</h2>
-      <pre id="error-msg"></pre>
-      <p id="error-fallback" class="error-fallback" hidden>
-        <button type="button" id="error-replay">Play the recorded run instead</button>
-        <span>A recording of an earlier live run. It needs no network and changes nothing.</span>
-      </p>
+        <div class="flow">
+          <ol class="step-tabs" id="step-tabs">
+            <li><a href="#step-scan" class="step-tab is-active"><span class="step-name">Find the flaw</span><span class="step-desc">Fixed rules, not a model's opinion, read the code and point at the exact file and line.</span></a></li>
+            <li><a href="#step-red" class="step-tab"><span class="step-name">Prove it with a failing test</span><span class="step-desc">A new test runs on the current code and has to fail. A test that already passes proves nothing and is thrown away.</span></a></li>
+            <li><a href="#step-patch" class="step-tab"><span class="step-name">Write the smallest patch</span><span class="step-desc">Grok writes the test and the patch in its own copy of the repository, with file tools only: no shell, no web.</span></a></li>
+            <li><a href="#step-green" class="step-tab"><span class="step-name">Run every check again</span><span class="step-desc">The same test now passes, and so do the whole suite, the type check, a rescan and a check of the rule itself.</span></a></li>
+            <li><a href="#step-pr" class="step-tab"><span class="step-name">Open the pull request</span><span class="step-desc">One commit per fix and one pull request, with the attack replayed before and after, and what is left for a person.</span></a></li>
+          </ol>
+
+          <div class="step-panels">
+            <figure class="panel" id="step-scan">
+              <figcaption>Scan of leaky-shop</figcaption>
+<pre class="term"><span class="t-dim">$</span> node src/cli.ts scan
+<span class="t-red">CRIT</span>  hardcoded-secret       src/config.ts:6
+<span class="t-red">CRIT</span>  admin-route-no-auth    src/routes/admin.ts:7
+<span class="t-amber">MED </span>  insecure-cors-headers  src/app.ts:8
+<span class="t-red">CRIT</span>  sql-injection          src/routes/products.ts:10
+<span class="t-bold">4 findings, risk 30</span></pre>
+            </figure>
+            <figure class="panel" id="step-red">
+              <figcaption>The new test, on the code as it is</figcaption>
+<pre class="term"><span class="t-dim">test/security/sql-injection.test.ts, on the original code</span>
+<span class="t-red">✖ search with a SQL injection payload returns an empty array</span>
+<span class="t-red">✖ search containing an apostrophe returns 200</span>
+  <span class="t-dim">expected 200, got 500</span>
+<span class="t-red">2 failing</span>: <span class="t-dim">the flaw is real</span></pre>
+            </figure>
+            <figure class="panel" id="step-patch">
+              <figcaption>Grok's patch, limited to the files this finding may touch</figcaption>
+<pre class="term"><span class="t-dim">src/routes/products.ts</span>
+<span class="t-red">-  .prepare(`SELECT … WHERE hidden = 0 AND name LIKE '%${search}%' …`)</span>
+<span class="t-red">-  .all();</span>
+<span class="t-green">+  .prepare("SELECT … WHERE hidden = 0 AND name LIKE ? …")</span>
+<span class="t-green">+  .all(`%${search}%`);</span></pre>
+            </figure>
+            <figure class="panel" id="step-green">
+              <figcaption>The same test, and everything else</figcaption>
+<pre class="term"><span class="t-green">✔ search with a SQL injection payload returns an empty array</span>
+<span class="t-green">✔ search containing an apostrophe returns 200</span>
+<span class="t-green">✔</span> test suite    11 passed, 0 failed
+<span class="t-green">✔</span> type check    passed
+<span class="t-green">✔</span> rescan        0 findings remain
+<span class="t-green">✔</span> rule check    patchproof's own test for this rule passed</pre>
+            </figure>
+            <figure class="panel" id="step-pr">
+              <figcaption>The pull request</figcaption>
+<pre class="term"><span class="t-bold">Security: fix 4 verified findings (patchproof)</span>
+<span class="t-dim">4 commits, one per fix, risk 30 → 3</span>
+
+<span class="t-dim">The attacks, replayed</span>
+SQL injection  <span class="t-red">before: 1 hidden row came back</span>
+               <span class="t-green">after: 0 rows came back</span>
+Admin page     <span class="t-red">before: 200, 2 records to anyone</span>
+               <span class="t-green">after: 401, refused</span>
+
+<span class="t-amber">Still to do (3 risk points left)</span>
+☐ Cancel the leaked key and issue a new one</pre>
+            </figure>
+          </div>
+        </div>
+      </div>
     </section>
 
-    <section id="final" class="final" hidden>
-      <ul class="final-checks" id="final-checks"></ul>
-      <div id="final-pr" class="final-pr"></div>
+    <section id="start" class="section">
+      <div class="wrap">
+        <div class="heading">
+          <h2>From repository to pull request</h2>
+          <p>Under a minute with Grok writing the fixes, a few seconds with the built-in ones.</p>
+        </div>
+        <ol class="onboard">
+          <li>
+            <span class="onboard-num">1</span>
+            <h3>Point it at your repository</h3>
+            <p>One line in <code>patchproof.config.json</code>. It must be a repository you own; patchproof checks with GitHub.</p>
+          </li>
+          <li>
+            <span class="onboard-num">2</span>
+            <h3>Press Run audit</h3>
+            <p>Or run <code>node src/cli.ts fix</code>. The four fixes run side by side, each in its own copy of the code.</p>
+          </li>
+          <li>
+            <span class="onboard-num">3</span>
+            <h3>Review and merge</h3>
+            <p>The pull request carries every test result and diff. You decide; patchproof never pushes to main.</p>
+          </li>
+        </ol>
+      </div>
     </section>
 
-    <details id="todo" class="todo" hidden>
-      <summary>
-        <span id="todo-title" class="todo-title">Still to do</span>
-        <span id="todo-brief" class="todo-brief"></span>
-        <span class="todo-toggle" aria-hidden="true"></span>
-      </summary>
-      <p class="todo-lead">These steps need a person. patchproof cannot do them for you.</p>
-      <ol id="todo-list" class="todo-list"></ol>
-    </details>
-
-    <section id="empty" class="empty">
-      <p>Press <strong>Run audit</strong> to scan <span id="empty-target">the target repo</span>.</p>
-      <p>For every flaw it finds, patchproof writes a test that fails on the current code, applies a minimal patch, shows the same test passing, re-runs the whole suite, the type check and the scanner, then commits the fix and opens a pull request.</p>
+    <section id="safety" class="section">
+      <div class="wrap">
+        <div class="heading">
+          <h2>Built not to make things worse</h2>
+          <p>A security tool that writes code needs limits of its own. These are enforced in code, on every run.</p>
+        </div>
+        <ul class="benefits">
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11.5 11 13.5 15.5 9"/><rect x="3.5" y="3.5" width="17" height="17" rx="2"/></svg>
+            <h3>Tests decide, not a model</h3>
+            <p>A fix is accepted only when the tests, the type check and the scanner agree. Grok's word counts for nothing.</p>
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17Z" class="fill"/></svg>
+            <h3>Red before green</h3>
+            <p>Every new test must fail on the original code first. That is what proves it tests the flaw.</p>
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V8l3-3 3 3v12M14 20V8l3-3 3 3v12M3 11h18M3 16h18"/></svg>
+            <h3>Only the files it may touch</h3>
+            <p>Each finding has a short list of files. A patch that changes anything else is thrown away.</p>
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>
+            <h3>A model on a short leash</h3>
+            <p>Grok gets five file tools, no shell, no web search and no memory, and a hard time limit.</p>
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+            <h3>The attack, replayed</h3>
+            <p>One real request against the original app and the patched one, on this computer only. Never on a live site.</p>
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><path d="m3.5 6 1 1 1.5-2M3.5 12h2.5M3.5 18h2.5"/></svg>
+            <h3>Honest about what is left</h3>
+            <p>A leaked key stays in git history after the fix. patchproof says so, keeps the risk at 3 and lists the steps.</p>
+          </li>
+        </ul>
+      </div>
     </section>
 
-    <section id="cards" class="cards" aria-label="Findings"></section>
+    <section id="faq" class="section">
+      <div class="wrap">
+        <div class="heading">
+          <h2>Questions</h2>
+          <p>Straight answers about what patchproof does and does not do.</p>
+        </div>
+        <div class="faq">
+          <details>
+            <summary>What kinds of flaw does it find?</summary>
+            <p>Four today, in Node and TypeScript web apps: a secret written into the code, admin routes anyone can call, a wildcard CORS policy without security headers, and SQL built from user input. Each has a fixed detection rule, a built-in fix and its own test.</p>
+          </details>
+          <details>
+            <summary>What happens when Grok gets a fix wrong?</summary>
+            <p>The checks reject it and say why, and patchproof uses its built-in fix for that rule instead. In the recorded run, Grok's test for the secret fix was broken, so that one came from the built-in fix.</p>
+          </details>
+          <details>
+            <summary>Can it push to my main branch?</summary>
+            <p>No. Fixes go to a new branch and one pull request, only on repositories owned by the signed-in GitHub user. Merging is up to you.</p>
+          </details>
+          <details>
+            <summary>Why does the risk stop at 3 instead of 0?</summary>
+            <p>Removing a key from the code does not cancel it: it is still in the git history. patchproof cannot check that you cancelled it, so it keeps those 3 points and lists the steps to close them.</p>
+          </details>
+          <details>
+            <summary>Does it attack websites or other people's code?</summary>
+            <p>No. It works only on a local copy of a repository you own. The attack replay starts the app on 127.0.0.1 and sends one request to it.</p>
+          </details>
+          <details>
+            <summary>Can I watch it without a network connection?</summary>
+            <p>Yes. Replay plays back a recorded live run, step by step. It needs no network and changes nothing.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta">
+      <div class="rays rays-cta" aria-hidden="true"></div>
+      <div class="wrap hero-copy">
+        <h2 class="hero-title">Fix the flaw. Prove the fix.</h2>
+        <p class="lead">Scroll up, press Run audit, and watch each fix earn its place.</p>
+        <div class="actions">
+          <a class="btn btn-primary" href="#console">Back to the live audit</a>
+          <a class="btn btn-secondary" href="https://github.com/paul-b-at/patchproof" target="_blank" rel="noopener">Read the code</a>
+        </div>
+      </div>
+    </section>
   </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <div class="footer-info">
+        <a class="logo" href="#top">
+          <svg class="logo-mark" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.5 3 4.3v5.2c0 4.2 3 7.6 7 9 4-1.4 7-4.8 7-9V4.3L10 1.5Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m6.6 10.2 2.3 2.3 4.6-4.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          patchproof
+        </a>
+        <p>A defensive security agent, built in one day for a hackathon. It runs on your computer and changes only repositories you own.</p>
+      </div>
+      <div class="footer-col">
+        <h3>Project</h3>
+        <ul>
+          <li><a href="https://github.com/paul-b-at/patchproof" target="_blank" rel="noopener">patchproof on GitHub</a></li>
+          <li><a href="https://github.com/paul-b-at/leaky-shop" target="_blank" rel="noopener">leaky-shop, the demo target</a></li>
+          <li><a href="https://github.com/paul-b-at/leaky-shop/pull/5" target="_blank" rel="noopener">Example pull request</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h3>This page</h3>
+        <ul>
+          <li><a href="#console">Live audit</a></li>
+          <li><a href="#how">How it works</a></li>
+          <li><a href="#safety">Safety</a></li>
+          <li><a href="#faq">FAQ</a></li>
+        </ul>
+      </div>
+    </div>
+  </footer>
+  <div class="noise" aria-hidden="true"></div>
 </body>
 </html>

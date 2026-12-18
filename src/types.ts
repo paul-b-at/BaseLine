@@ -147,7 +147,7 @@ type Base = { runId: string; ts: number };
 
 export type EngineEvent = Base &
   (
-    | { type: "run.start"; repo: string; grok: boolean; pr: boolean; replay?: boolean }
+    | { type: "run.start"; repo: string; grok: boolean; pr: boolean; replay?: boolean; speed?: number }
     | { type: "preflight"; ok: boolean; repoName: string; owner?: string; base: string; branch: string; notes: string[] }
     | { type: "scan.done"; findings: Finding[]; riskBefore: number; filesScanned: number; ms: number }
     | { type: "fix.start"; findingId: string }

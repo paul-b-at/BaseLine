@@ -60,7 +60,7 @@ export async function replayFile(
       }
     }
     if (typeof e.ts === "number") prevTs = e.ts;
-    const out: EngineEvent = e.type === "run.start" ? { ...e, replay: true, ts: Date.now() } : { ...e, ts: Date.now() };
+    const out: EngineEvent = e.type === "run.start" ? { ...e, replay: true, speed, ts: Date.now() } : { ...e, ts: Date.now() };
     emit(out);
   }
 }

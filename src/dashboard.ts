@@ -3,11 +3,11 @@
 // run or replay of a recording).
 
 import { readFile } from "node:fs/promises";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import { basename, join, relative } from "node:path";
+import { basename, extname, join, relative } from "node:path";
 import type { Config } from "./config.ts";
 import type { EngineEvent, RunSummary } from "./types.ts";
 import { createRecorder } from "./recorder.ts";
@@ -27,20 +27,51 @@ interface RunEngine {
 }
 type EngineCtor = new (config: Config) => RunEngine;
 
-// The only files ever served from public/: no paths from the request reach the disk.
-const STATIC: Record<string, { file: string; type: string }> = {
+type StaticMap = Record<string, { file: string; type: string }>;
+
+// The classic page in public/: these files only.
+const CLASSIC: StaticMap = {
   "/": { file: "index.html", type: "text/html; charset=utf-8" },
   "/index.html": { file: "index.html", type: "text/html; charset=utf-8" },
   "/app.js": { file: "app.js", type: "text/javascript; charset=utf-8" },
   "/style.css": { file: "style.css", type: "text/css; charset=utf-8" },
+  "/site.js": { file: "site.js", type: "text/javascript; charset=utf-8" },
+  "/grain.png": { file: "grain.png", type: "image/png" },
+  "/fonts/inter-400.woff2": { file: "fonts/inter-400.woff2", type: "font/woff2" },
+  "/fonts/inter-500.woff2": { file: "fonts/inter-500.woff2", type: "font/woff2" },
+  "/fonts/google-sans-flex.woff2": { file: "fonts/google-sans-flex.woff2", type: "font/woff2" },
+  "/fonts/host-grotesk-500.woff2": { file: "fonts/host-grotesk-500.woff2", type: "font/woff2" },
 };
+
+const TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".woff2": "font/woff2",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+};
+
+// The React page built by web/ into public-web/: the files listed once at startup, so no
+// path from a request ever reaches the disk.
+function builtPage(dir: string): StaticMap | null {
+  if (!existsSync(join(dir, "index.html"))) return null;
+  const map: StaticMap = { "/": { file: "index.html", type: TYPES[".html"] } };
+  for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const file = relative(dir, join(entry.parentPath, entry.name)).split("\\").join("/");
+    const type = TYPES[extname(file)];
+    if (type && !file.split("/").some((part) => part.startsWith("."))) map[`/${file}`] = { file, type };
+  }
+  return map;
+}
 
 const SECURITY_HEADERS: Record<string, string> = {
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "no-referrer",
   "X-Frame-Options": "DENY",
   "Content-Security-Policy":
-    "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   "Cache-Control": "no-store",
 };
 
@@ -50,8 +81,11 @@ const MAX_BODY = 16 * 1024;
 
 export async function startDashboard(
   config: Config,
-  opts: { port?: number } = {},
-): Promise<{ url: string; close(): Promise<void> }> {
+  opts: { port?: number; classic?: boolean } = {},
+): Promise<{ url: string; page: string; close(): Promise<void> }> {
+  const built = opts.classic ? null : builtPage(join(config.projectRoot, "public-web"));
+  const STATIC: StaticMap = built ?? CLASSIC;
+  const pageDir = built ? "public-web" : "public";
   const clients = new Set<ServerResponse>();
   let backlog: EngineEvent[] = [];
   let running = false;
@@ -147,11 +181,11 @@ export async function startDashboard(
     if (req.method === "GET" && STATIC[path]) {
       const { file, type } = STATIC[path];
       try {
-        const body = await readFile(join(config.projectRoot, "public", file));
+        const body = await readFile(join(config.projectRoot, pageDir, file));
         res.writeHead(200, { "Content-Type": type });
         res.end(body);
       } catch {
-        json(res, 404, { error: `public/${file} is missing` });
+        json(res, 404, { error: `${pageDir}/${file} is missing` });
       }
       return;
     }
@@ -228,6 +262,7 @@ export async function startDashboard(
 
   return {
     url: `http://127.0.0.1:${port}/`,
+    page: pageDir,
     close(): Promise<void> {
       clearInterval(heartbeat);
       replayAbort?.abort();
