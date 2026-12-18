@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { ScanSearch } from "lucide-react"
 
 import { ENTER, stagger } from "@/components/dashboard/motion"
@@ -10,25 +10,22 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
-import { RULES, redact, riskOf, ruleById } from "../../../../src/rules.ts"
+import { RULES, redact, riskOf, ruleById, scannable } from "../../../../src/rules.ts"
 import type { Finding, SourceFile } from "../../../../src/types.ts"
-import leakedKey from "./scanner-samples/leaked-key.txt?raw"
-import openAdminRoute from "./scanner-samples/open-admin-route.txt?raw"
-import wildcardCors from "./scanner-samples/wildcard-cors.txt?raw"
-import sqlInjection from "./scanner-samples/sql-injection.txt?raw"
-import patchedSearch from "./scanner-samples/patched-search.txt?raw"
 
-const MAX_CHARS = 50_000
+// Kept modest: some rule patterns slow down on very long hostile input.
+const MAX_CHARS = 20_000
 
 // Short copies of the four flaws in leaky-shop, plus the patched search for a clean result.
-// They live in .txt files, which BaseLine does not scan, so its scan of its own source stays at 0 findings.
+// They are .txt files in web/public, loaded when picked: BaseLine does not scan .txt, and keeping them out of
+// the bundle keeps its scan of its own repo (built page included) at 0 findings.
 // The key uses the made-up lsk_live_ prefix on purpose: it is not a real provider format.
 const SAMPLES = [
-  { label: "Leaked key", file: "src/config.ts", code: leakedKey },
-  { label: "Open admin route", file: "src/routes/admin.ts", code: openAdminRoute },
-  { label: "Wildcard CORS", file: "src/app.ts", code: wildcardCors },
-  { label: "SQL injection", file: "src/routes/products.ts", code: sqlInjection },
-  { label: "Patched search", file: "src/routes/products.ts", code: patchedSearch },
+  { label: "Leaked key", file: "src/config.ts", path: "scanner-samples/leaked-key.txt" },
+  { label: "Open admin route", file: "src/routes/admin.ts", path: "scanner-samples/open-admin-route.txt" },
+  { label: "Wildcard CORS", file: "src/app.ts", path: "scanner-samples/wildcard-cors.txt" },
+  { label: "SQL injection", file: "src/routes/products.ts", path: "scanner-samples/sql-injection.txt" },
+  { label: "Patched search", file: "src/routes/products.ts", path: "scanner-samples/patched-search.txt" },
 ]
 
 const SEVERITY_CLASS: Record<string, string> = {
@@ -50,14 +47,31 @@ function scanText(file: string, code: string): Finding[] {
 
 export function Scanner() {
   const [file, setFile] = useState(SAMPLES[3].file)
-  const [code, setCode] = useState(SAMPLES[3].code)
+  const [code, setCode] = useState("")
   const [result, setResult] = useState<Result | null>(null)
+  const [sampleError, setSampleError] = useState(false)
+  const latest = useRef(0)
 
-  const loadSample = (s: (typeof SAMPLES)[number]) => {
-    setFile(s.file)
-    setCode(s.code)
-    setResult(null)
+  const loadSample = async (s: (typeof SAMPLES)[number]) => {
+    const n = ++latest.current
+    try {
+      const res = await fetch(`${import.meta.env.BASE_URL}${s.path}`)
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const text = (await res.text()).slice(0, MAX_CHARS)
+      if (n !== latest.current) return // a later pick won
+      setFile(s.file)
+      setCode(text)
+      setResult(null)
+      setSampleError(false)
+    } catch {
+      if (n === latest.current) setSampleError(true)
+    }
   }
+
+  // Start with the SQL injection sample in the box.
+  useEffect(() => {
+    void loadSample(SAMPLES[3])
+  }, [])
 
   const runScan = () => {
     const path = normalizePath(file)
@@ -85,11 +99,12 @@ export function Scanner() {
               <span className="text-sm text-muted-foreground">Load a sample</span>
               <div className="flex flex-wrap gap-2">
                 {SAMPLES.map((s) => (
-                  <Button key={s.label} type="button" variant="outline" size="sm" onClick={() => loadSample(s)}>
+                  <Button key={s.label} type="button" variant="outline" size="sm" onClick={() => void loadSample(s)}>
                     {s.label}
                   </Button>
                 ))}
               </div>
+              {sampleError ? <p className="text-xs text-destructive">That sample could not be loaded. Paste code instead.</p> : null}
             </div>
 
             <div className="flex flex-col gap-2">
@@ -152,7 +167,16 @@ export function Scanner() {
               <p className="text-xs text-warning">The code changed since this scan. Press Scan again.</p>
             ) : null}
 
-            {result && result.findings.length === 0 ? (
+            {result && result.findings.length === 0 && !scannable(result.file) ? (
+              <div key={result.id} className={cn("rounded-lg bg-muted p-4", ENTER)}>
+                <p className="font-medium">BaseLine skips this file name</p>
+                <p className="text-sm text-muted-foreground">
+                  It reads code and config files and leaves tests out, so this file was not checked. Rename it, for example to src/app.ts, and scan again.
+                </p>
+              </div>
+            ) : null}
+
+            {result && result.findings.length === 0 && scannable(result.file) ? (
               <div key={result.id} className={cn("rounded-lg bg-success/10 p-4", ENTER)}>
                 <p className="font-medium text-success">No findings</p>
                 <p className="text-sm text-muted-foreground">None of the four rules matched this file.</p>

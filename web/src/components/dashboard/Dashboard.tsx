@@ -313,7 +313,7 @@ export function Dashboard() {
             <div className="ml-auto flex items-center gap-2">
               <Button type="button" variant="ghost" size="sm" onClick={() => void copyLink()} title="Copy a link that presets these options">
                 <LinkIcon data-icon="inline-start" />
-                {copied ? "Link copied" : "Copy link"}
+                <span aria-live="polite">{copied ? "Link copied" : "Copy link"}</span>
               </Button>
               <Button type="submit" size="lg" disabled={disabled}>
                 {running ? "Running…" : "Run audit"}

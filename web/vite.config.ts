@@ -29,5 +29,6 @@ export default defineConfig({
       },
     },
   },
-  server: { proxy: { "/api": "http://127.0.0.1:4317" } },
+  // fs.allow: the scanner imports ../src/rules.ts, which is outside the Vite root.
+  server: { fs: { allow: [".."] }, proxy: { "/api": "http://127.0.0.1:4317" } },
 })

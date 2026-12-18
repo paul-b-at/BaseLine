@@ -50,6 +50,7 @@ const TYPES: Record<string, string> = {
   ".woff2": "font/woff2",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".txt": "text/plain; charset=utf-8",
 };
 
 // The React page built by web/ into public-web/: the files listed once at startup, so no

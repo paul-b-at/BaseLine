@@ -22,7 +22,7 @@ function isCode(path: string): boolean {
   return /\.[cm]?[jt]sx?$/.test(path);
 }
 
-function scannable(path: string): boolean {
+export function scannable(path: string): boolean {
   if (isTest(path)) return false;
   if (/(^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock)$/.test(path)) return false;
   if (/(^|\/)\.env\.example$/.test(path)) return false;
