@@ -1,4 +1,4 @@
-// patchproof dashboard. Plain browser JS, no dependencies.
+// BaseLine dashboard. Plain browser JS, no dependencies.
 // All event data reaches the DOM through textContent / text nodes, never innerHTML.
 "use strict";
 
@@ -34,7 +34,7 @@
     ["suite", "Suite"],
     ["typecheck", "Typecheck"],
     ["rescan", "Rescan"],
-    ["oracle", "Own test"], // only for Grok-written fixes: patchproof's independent test
+    ["oracle", "Own test"], // only for Grok-written fixes: BaseLine's independent test
   ];
   const OPTIONAL_CHECKS = new Set(["oracle"]);
   const SEVERITY_LABEL = { critical: "Critical", high: "High", medium: "Medium" };
@@ -118,7 +118,7 @@
     if (running) return;
     const input = document.querySelector('input[name="mode"][value="replay"]');
     if (input) input.checked = true;
-    localStorage.setItem("patchproof.mode", "replay");
+    localStorage.setItem("baseline.mode", "replay");
     applyMode();
     $("controls").requestSubmit();
   }
@@ -685,7 +685,7 @@
           const res = card[ck];
           if (res) {
             c.checks[ck] = res;
-            const summary = res.summary || (ck === "oracle" ? `patchproof's own test: ${res.passed}/${res.total} passing` : "");
+            const summary = res.summary || (ck === "oracle" ? `BaseLine's own test: ${res.passed}/${res.total} passing` : "");
             setCheck(c, ck, res.ok ? "done" : "fail", summary);
           }
         }
@@ -827,7 +827,7 @@
       try {
         handle(msg);
       } catch (err) {
-        console.error("patchproof: could not render event", msg, err);
+        console.error("BaseLine: could not render event", msg, err);
       }
     };
     source.onerror = () => {
@@ -900,14 +900,14 @@
   }
 
   function init() {
-    const saved = localStorage.getItem("patchproof.mode");
+    const saved = localStorage.getItem("baseline.mode");
     if (saved === "replay" || saved === "live") {
       const input = document.querySelector(`input[name="mode"][value="${saved}"]`);
       if (input) input.checked = true;
     }
     for (const input of document.querySelectorAll('input[name="mode"]')) {
       input.addEventListener("change", () => {
-        localStorage.setItem("patchproof.mode", currentMode());
+        localStorage.setItem("baseline.mode", currentMode());
         applyMode();
       });
     }

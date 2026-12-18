@@ -1,5 +1,5 @@
 {
-  "name": "patchproof",
+  "name": "baseline",
   "version": "0.1.0",
   "private": true,
   "description": "Defensive code-to-PR security auditor: finds flaws, writes minimal patches, proves each fix with red-to-green tests, opens a pull request.",
@@ -8,7 +8,7 @@
     "node": ">=24"
   },
   "bin": {
-    "patchproof": "src/cli.ts"
+    "baseline": "src/cli.ts"
   },
   "scripts": {
     "scan": "node src/cli.ts scan",

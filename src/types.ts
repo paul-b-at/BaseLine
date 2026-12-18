@@ -124,7 +124,7 @@ export interface EvidenceCard {
   suite: CheckResult; // the project's whole test suite on the patched code
   typecheck: CheckResult;
   rescan: CheckResult; // the rule no longer fires
-  oracle?: TestReport; // patchproof's own core-property test, run on Grok-written patches only
+  oracle?: TestReport; // BaseLine's own core-property test, run on Grok-written patches only
   proof?: ExploitProof; // the attack, before and after
   risk: { before: number; after: number }; // this finding's own points: weight -> residualWeight
   residualNote?: string;

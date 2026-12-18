@@ -187,7 +187,7 @@ export class Engine extends EventEmitter {
       summary.branch = branch;
 
       // ---- scan the exact commit being fixed ----
-      this.workRoot = mkdtempSync(join(tmpdir(), `patchproof-${this.runId}-`));
+      this.workRoot = mkdtempSync(join(tmpdir(), `baseline-${this.runId}-`));
       const intDir = join(this.workRoot, "integration");
       await addWorktree(repo, intDir, base, branch);
       this.worktrees.push(intDir);
@@ -317,11 +317,11 @@ export class Engine extends EventEmitter {
       `Rule: ${rule.id} (${rule.cwe}) at ${card.file}:${card.lines.join(",")}`,
       `Fix written by: ${card.source === "grok" ? `Grok Build (${this.config.grok.model ?? "default model"})` : "template fallback"}`,
       `Proof: ${rule.testFile} failed on the original code (${card.red.failed} failing) and passes with this patch (${card.green.passed}/${card.green.total}).`,
-      `Also passing: ${card.suite.summary}; ${card.typecheck.summary}; ${card.rescan.summary}${card.oracle ? `; patchproof's own test ${card.oracle.passed}/${card.oracle.total}` : ""}.`,
+      `Also passing: ${card.suite.summary}; ${card.typecheck.summary}; ${card.rescan.summary}${card.oracle ? `; BaseLine's own test ${card.oracle.passed}/${card.oracle.total}` : ""}.`,
       ...(card.residualNote ? [`Action needed: ${card.residualNote}`] : []),
       `Risk score after this commit: ${riskAfter}`,
       "",
-      `patchproof-run: ${this.runId}`,
+      `baseline-run: ${this.runId}`,
     ].join("\n");
   }
 
@@ -400,7 +400,7 @@ export class Engine extends EventEmitter {
   }
 
   // The proof: allowlist and content checks, red on the original code, then green + suite +
-  // typecheck + rescan, and for Grok patches patchproof's own core-property test.
+  // typecheck + rescan, and for Grok patches BaseLine's own core-property test.
   private async verify(dir: string, f: Finding, rule: Rule, source: FixSource): Promise<Verified> {
     await stageAll(dir);
     const files = await stagedFiles(dir);
@@ -466,23 +466,23 @@ export class Engine extends EventEmitter {
     // Independent oracle: Grok wrote both the fix and its test, so it must also pass ours.
     let oracle: TestReport | undefined;
     if (source === "grok") {
-      const oracleFile = `.patchproof-oracle/${rule.id}.test.ts`;
+      const oracleFile = `.baseline-oracle/${rule.id}.test.ts`;
       mkdirSync(dirname(join(dir, oracleFile)), { recursive: true });
       writeFileSync(join(dir, oracleFile), oracleTest(f, this.config, oracleFile));
       oracle = await runTestFile(dir, oracleFile, this.config);
-      rmSync(join(dir, ".patchproof-oracle"), { recursive: true, force: true });
+      rmSync(join(dir, ".baseline-oracle"), { recursive: true, force: true });
       this.send({
         type: "verify",
         findingId: f.id,
         check: "oracle",
         result: {
           ok: oracle.ok,
-          summary: oracle.ok ? `patchproof's own test passed (${oracle.passed}/${oracle.total})` : `patchproof's own test failed`,
+          summary: oracle.ok ? `BaseLine's own test passed (${oracle.passed}/${oracle.total})` : `BaseLine's own test failed`,
           output: oracle.lines.join("\n"),
           ms: oracle.ms,
         },
       });
-      if (!oracle.ok) throw new Rejected(`patchproof's own test failed on this patch: ${oracle.lines.find((l) => l.startsWith("✖")) ?? ""}`);
+      if (!oracle.ok) throw new Rejected(`BaseLine's own test failed on this patch: ${oracle.lines.find((l) => l.startsWith("✖")) ?? ""}`);
     }
     return { diff, files, red, green, suite, typecheck, rescan: rs, oracle, proof };
   }

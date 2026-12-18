@@ -44,7 +44,7 @@ const items: { icon: LucideIcon; title: string; body: string }[] = [
   {
     icon: ListChecks,
     title: "Honest about what is left",
-    body: "A leaked key stays in git history after the fix. patchproof says so, keeps the risk at 3 and lists the steps.",
+    body: "A leaked key stays in git history after the fix. BaseLine says so, keeps the risk at 3 and lists the steps.",
   },
 ]
 

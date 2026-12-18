@@ -7,7 +7,7 @@ import { currentBranch, git, headSha, isDirty } from "./git.ts";
 import { githubInfo } from "./github.ts";
 import { latestRecording } from "./replay.ts";
 import { riskOf, scan } from "./rules.ts";
-import type { Config } from "./config.ts";
+import { fixBranchPrefixes, type Config } from "./config.ts";
 
 export interface Check {
   name: string;
@@ -32,7 +32,7 @@ async function guard(name: string, fn: () => Promise<Check | Check[]>): Promise<
 // `ask` sends Grok one tiny prompt to prove the sign-in works end to end (a few seconds).
 export async function doctor(config: Config, opts: { ask: boolean }): Promise<Check[]> {
   const repo = config.target;
-  const prefix = `${config.branchPrefix}-`;
+  const prefixes = fixBranchPrefixes(config).map((p) => `${p}-`);
 
   const node = (): Check => {
     const major = Number(process.versions.node.split(".")[0]);
@@ -41,7 +41,7 @@ export async function doctor(config: Config, opts: { ask: boolean }): Promise<Ch
 
   const target = () =>
     guard("Target repo", async () => {
-      if (!existsSync(join(repo, ".git"))) return fail("Target repo", `${repo} is not a git repository`, "set \"target\" in patchproof.config.json");
+      if (!existsSync(join(repo, ".git"))) return fail("Target repo", `${repo} is not a git repository`, "set \"target\" in baseline.config.json");
       const out: Check[] = [];
       const [dirty, branch, found] = await Promise.all([isDirty(repo), currentBranch(repo), scan(repo)]);
       out.push(dirty ? fail("Target repo", "has uncommitted changes", "commit or stash them: a run refuses a dirty repo") : ok("Target repo", `clean, on ${branch}`));
@@ -56,8 +56,8 @@ export async function doctor(config: Config, opts: { ask: boolean }): Promise<Ch
           ? ok("Flaws to find", `${n} finding${n === 1 ? "" : "s"}, risk ${riskOf(found.findings)}`)
           : warn("Flaws to find", "the scan finds nothing", "the demo needs the unfixed code on the default branch"),
       );
-      const local = (await git(repo, ["branch", "--list", `${prefix}*`, "--format=%(refname:short)"])).stdout.split("\n").filter(Boolean);
-      if (local.length > 1) out.push(warn("Old fix branches", `${local.length} local ${prefix}* branches`, "node src/cli.ts reset"));
+      const local = (await git(repo, ["branch", "--list", ...prefixes.map((p) => `${p}*`), "--format=%(refname:short)"])).stdout.split("\n").filter(Boolean);
+      if (local.length > 1) out.push(warn("Old fix branches", `${local.length} local fix branches`, "node src/cli.ts reset"));
       return out;
     });
 
@@ -68,7 +68,7 @@ export async function doctor(config: Config, opts: { ask: boolean }): Promise<Ch
       out.push(
         gh.owner === gh.viewer
           ? ok("GitHub sign-in", `signed in as ${gh.viewer}, who owns ${gh.nameWithOwner}`)
-          : fail("GitHub sign-in", `${gh.nameWithOwner} belongs to ${gh.owner}, but gh is signed in as ${gh.viewer}`, "patchproof only works on your own repositories"),
+          : fail("GitHub sign-in", `${gh.nameWithOwner} belongs to ${gh.owner}, but gh is signed in as ${gh.viewer}`, "BaseLine only works on your own repositories"),
       );
       const url = `https://github.com/${gh.nameWithOwner}.git`;
       const remote = await run("git", ["ls-remote", "--heads", url], { cwd: repo, timeoutMs: 15_000 });
@@ -85,11 +85,11 @@ export async function doctor(config: Config, opts: { ask: boolean }): Promise<Ch
       }
       const prs = await run("gh", ["pr", "list", "--repo", gh.nameWithOwner, "--state", "open", "--json", "number,headRefName"], { cwd: repo, timeoutMs: 20_000 });
       if (prs.code === 0) {
-        const open = (JSON.parse(prs.stdout) as { number: number; headRefName: string }[]).filter((p) => p.headRefName.startsWith(prefix));
+        const open = (JSON.parse(prs.stdout) as { number: number; headRefName: string }[]).filter((p) => prefixes.some((pre) => p.headRefName.startsWith(pre)));
         out.push(
           open.length
-            ? warn("Open patchproof PRs", open.map((p) => `#${p.number}`).join(", "), "node src/cli.ts reset closes them for a clean demo")
-            : ok("Open patchproof PRs", "none"),
+            ? warn("Open BaseLine PRs", open.map((p) => `#${p.number}`).join(", "), "node src/cli.ts reset closes them for a clean demo")
+            : ok("Open BaseLine PRs", "none"),
         );
       }
       return out;
@@ -97,9 +97,9 @@ export async function doctor(config: Config, opts: { ask: boolean }): Promise<Ch
 
   const grok = () =>
     guard("Grok Build", async () => {
-      if (!config.grok.enabled) return warn("Grok Build", "disabled in patchproof.config.json", "template fixes only");
+      if (!config.grok.enabled) return warn("Grok Build", "disabled in baseline.config.json", "template fixes only");
       // A new, empty, private folder: nothing for the agent to read while it answers.
-      const cwd = mkdtempSync(join(tmpdir(), "patchproof-doctor-"));
+      const cwd = mkdtempSync(join(tmpdir(), "baseline-doctor-"));
       try {
         return await askGrok(cwd);
       } finally {

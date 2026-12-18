@@ -88,7 +88,7 @@ const steps: Step[] = [
       [green("✔"), " test suite    11 passed, 0 failed"],
       [green("✔"), " type check    passed"],
       [green("✔"), " rescan        0 findings remain"],
-      [green("✔"), " rule check    patchproof's own test for this rule passed"],
+      [green("✔"), " rule check    BaseLine's own test for this rule passed"],
     ],
   },
   {
@@ -97,7 +97,7 @@ const steps: Step[] = [
     desc: "One commit per fix and one pull request, with the attack replayed before and after, and what is left for a person.",
     caption: "The pull request",
     lines: [
-      [bold("Security: fix 4 verified findings (patchproof)")],
+      [bold("Security: fix 4 verified findings (BaseLine)")],
       [dim("4 commits, one per fix, risk 30 → 3")],
       [],
       [dim("The attacks, replayed")],

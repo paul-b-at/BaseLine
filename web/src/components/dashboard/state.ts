@@ -31,7 +31,7 @@ export const CHECKS: [CheckKey, string][] = [
   ["suite", "Suite"],
   ["typecheck", "Typecheck"],
   ["rescan", "Rescan"],
-  ["oracle", "Own test"], // only for Grok-written fixes: patchproof's independent test
+  ["oracle", "Own test"], // only for Grok-written fixes: BaseLine's independent test
 ]
 const OPTIONAL_CHECKS = new Set<CheckKey>(["oracle"])
 export const SEVERITY_LABEL: Record<string, string> = { critical: "Critical", high: "High", medium: "Medium" }
@@ -378,7 +378,7 @@ export function applyEvent(run: Run, e: EngineEvent): void {
         const res = d[k]
         if (res) {
           c.checks[k] = res
-          const summary = "summary" in res ? res.summary : `patchproof's own test: ${res.passed}/${res.total} passing`
+          const summary = "summary" in res ? res.summary : `BaseLine's own test: ${res.passed}/${res.total} passing`
           setCheck(c, k, res.ok ? "done" : "fail", summary)
         }
       }

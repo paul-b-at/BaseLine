@@ -22,11 +22,11 @@ export function SiteNav() {
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-6">
         <a
           href="#top"
-          aria-label="patchproof, back to top"
+          aria-label="BaseLine, back to top"
           className="flex items-center gap-2 font-semibold"
         >
           <ShieldCheck className="size-5" aria-hidden="true" />
-          patchproof
+          BaseLine
         </a>
 
         <NavigationMenu aria-label="Page" className="hidden md:flex">
@@ -45,7 +45,7 @@ export function SiteNav() {
         </NavigationMenu>
 
         <a
-          href="https://github.com/paul-b-at/patchproof"
+          href="https://github.com/paul-b-at/BaseLine"
           target="_blank"
           rel="noopener noreferrer"
           className={buttonVariants({ size: "sm" })}

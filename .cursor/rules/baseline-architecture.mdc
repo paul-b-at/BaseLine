@@ -1,12 +1,12 @@
 ---
-description: Architecture, verification order and guardrails for developing patchproof itself (engine, CLI, dashboard, replay). Read before changing anything under src/.
+description: Architecture, verification order and guardrails for developing BaseLine itself (engine, CLI, dashboard, replay). Read before changing anything under src/.
 globs: src/**
 alwaysApply: false
 ---
 
-# patchproof architecture
+# BaseLine architecture
 
-patchproof is a defensive agent. It scans a repo the signed-in `gh` user owns with deterministic rules, has Grok Build (or a template) write a regression test and a minimal patch per finding, proves each fix red-to-green, commits one fix per finding on a fix branch, and opens one PR.
+BaseLine is a defensive agent. It scans a repo the signed-in `gh` user owns with deterministic rules, has Grok Build (or a template) write a regression test and a minimal patch per finding, proves each fix red-to-green, commits one fix per finding on a fix branch, and opens one PR.
 
 ## One event stream, four consumers
 
@@ -21,7 +21,7 @@ patchproof is a defensive agent. It scans a repo the signed-in `gh` user owns wi
 - Relative imports end in `.ts`; type-only imports use `import type`; no enums, namespaces or constructor parameter properties.
 - Use Node built-ins only (`node:child_process`, `node:http`, `node:fs`, `node:test`). `devDependencies` hold only `typescript` and `@types/node`. Do not add packages.
 - The dashboard is static files in `public/`, served by `node:http`, with live updates over plain SSE.
-- Names, paths, commands, timeouts and the port come from `patchproof.config.json` through `loadConfig()`. Never hard-code the target repo, the product name, the owner or the port.
+- Names, paths, commands, timeouts and the port come from `baseline.config.json` through `loadConfig()`. Never hard-code the target repo, the product name, the owner or the port.
 
 ## Detection is deterministic
 
@@ -47,7 +47,7 @@ If no candidate passes, emit `fix.failed` and commit nothing for that finding. V
 ## Guardrails (do not weaken)
 
 - Owner check: preflight refuses a repo whose GitHub owner is not the signed-in `gh` user. There is no bypass flag; do not add one.
-- Never commit to or push the default branch. Fixes go to `<branchPrefix>-<timestamp>` (`patchproof/fix-...`). One commit per finding, one PR.
+- Never commit to or push the default branch. Fixes go to `<branchPrefix>-<timestamp>` (`baseline/fix-...`). One commit per finding, one PR.
 - Grok lockdown (`src/grok.ts`): `--tools Read,Write,StrReplace,Grep,Glob` (never `Shell` or `Execute`), `--disable-web-search`, `--no-memory`, `--no-subagents`, `--cwd` set to the finding's worktree, the config timeout (60 s, `grok-4.7` at low reasoning effort), no retry. Because the call also passes `--always-approve`, the tool list is the real boundary: never widen it.
 - `.cursor/rules/security-fixes.mdc` is sent to Grok with `--rules` on every call. Keep its per-rule guidance in step with the prompt hints in `src/grok.ts` and the fixes in `src/templates.ts`.
 - Every rule has a deterministic template fix with its own test, so a demo never depends on a model call. The evidence card's `source` says which one was used.
@@ -55,7 +55,7 @@ If no candidate passes, emit `fix.failed` and commit nothing for that finding. V
 - Probes (`src/proof.ts`) go only to a local copy of the target on `127.0.0.1`, started in a child process with `TEST_ENV` and an empty `HOME`. Their text reaches a terminal, a web page and a public PR, so it is stripped of control characters, redacted, cut short, and names record fields, never record values. Copyable commands are single-quoted with `shq()`.
 - The to-do list (`src/todo.ts`, the `todo` event) is fixed text per rule plus facts from git: no model writes it. A secret never goes on a command line or into a step; the history-rewrite command carries a placeholder.
 - `--sabotage` plants one labelled wrong patch (`source: "planted"`) to show a rejection. A planted patch is never accepted, whatever the checks say, and its rejection is not passed to Grok as feedback.
-- `reset` is the only destructive command: it closes patchproof PRs and deletes `patchproof/fix-*` branches. It must never touch the default branch or any other branch.
+- `reset` is the only destructive command: it closes BaseLine PRs and deletes `baseline/fix-*` branches. It must never touch the default branch or any other branch.
 
 ## Adding a rule
 

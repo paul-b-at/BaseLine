@@ -72,7 +72,7 @@ export function describeAttack(f: Finding, config: Config): Attack {
 }
 
 async function withApp<T>(dir: string, config: Config, fn: (base: string) => Promise<T>): Promise<T> {
-  const tmp = mkdtempSync(join(tmpdir(), "patchproof-probe-"));
+  const tmp = mkdtempSync(join(tmpdir(), "baseline-probe-"));
   const home = join(tmp, "home");
   mkdirSync(home);
   const boot = join(tmp, "serve.mjs");
@@ -81,7 +81,7 @@ async function withApp<T>(dir: string, config: Config, fn: (base: string) => Pro
     [
       `const mod = await import(${JSON.stringify(pathToFileURL(join(dir, config.app.module)).href)});`,
       `const server = mod[${JSON.stringify(config.app.factory)}]().listen(0, "127.0.0.1", () => {`,
-      `  console.log("PATCHPROOF_PORT " + server.address().port);`,
+      `  console.log("BASELINE_PORT " + server.address().port);`,
       `});`,
       "",
     ].join("\n"),
@@ -98,7 +98,7 @@ async function withApp<T>(dir: string, config: Config, fn: (base: string) => Pro
       let err = "";
       child.stdout.on("data", (b: Buffer) => {
         out += b.toString();
-        const m = out.match(/PATCHPROOF_PORT (\d+)/);
+        const m = out.match(/BASELINE_PORT (\d+)/);
         if (m) {
           clearTimeout(timer);
           resolve(Number(m[1]));

@@ -1,4 +1,4 @@
-# patchproof page (web/)
+# BaseLine page (web/)
 
 The page `node src/cli.ts serve` shows: React 19, Vite, Tailwind v4 and shadcn/ui (default
 `init` schema, style base-nova). Everything is built from shadcn components; colours come only

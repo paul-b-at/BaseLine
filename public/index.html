@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>patchproof</title>
-  <meta name="description" content="patchproof finds security flaws in a repository you own, proves each one with a failing test, patches it until the test passes, and opens a pull request with the evidence.">
+  <title>BaseLine</title>
+  <meta name="description" content="BaseLine finds security flaws in a repository you own, proves each one with a failing test, patches it until the test passes, and opens a pull request with the evidence.">
   <link rel="icon" href="data:,">
   <meta name="theme-color" content="#111314">
   <link rel="preload" href="/fonts/google-sans-flex.woff2" as="font" type="font/woff2" crossorigin>
@@ -18,9 +18,9 @@
 
   <nav class="nav" id="nav" aria-label="Page">
     <div class="wrap nav-inner">
-      <a class="logo" href="#top" aria-label="patchproof, back to top">
+      <a class="logo" href="#top" aria-label="BaseLine, back to top">
         <svg class="logo-mark" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.5 3 4.3v5.2c0 4.2 3 7.6 7 9 4-1.4 7-4.8 7-9V4.3L10 1.5Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m6.6 10.2 2.3 2.3 4.6-4.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        patchproof
+        BaseLine
       </a>
       <ul class="nav-links">
         <li><a href="#console">Live audit</a></li>
@@ -28,7 +28,7 @@
         <li><a href="#safety">Safety</a></li>
         <li><a href="#faq">FAQ</a></li>
       </ul>
-      <a class="btn btn-primary btn-sm" href="https://github.com/paul-b-at/patchproof" target="_blank" rel="noopener">View on GitHub</a>
+      <a class="btn btn-primary btn-sm" href="https://github.com/paul-b-at/BaseLine" target="_blank" rel="noopener">View on GitHub</a>
     </div>
   </nav>
 
@@ -37,7 +37,7 @@
       <div class="rays" aria-hidden="true"></div>
       <div class="wrap hero-copy">
         <h1 class="hero-title"><span class="w">Fix</span> <span class="w">the</span> <span class="w">flaw.</span> <span class="w">Prove</span> <span class="w">the</span> <span class="w">fix.</span></h1>
-        <p class="lead fade fade-1">patchproof finds security flaws in a repository you own, writes a test that fails on each one, patches the code until that test passes, and opens a pull request with the evidence.</p>
+        <p class="lead fade fade-1">BaseLine finds security flaws in a repository you own, writes a test that fails on each one, patches the code until that test passes, and opens a pull request with the evidence.</p>
         <div class="actions fade fade-2">
           <a class="btn btn-primary" href="#console">Watch a live audit</a>
           <a class="btn btn-secondary" href="https://github.com/paul-b-at/leaky-shop/pull/5" target="_blank" rel="noopener">See a real pull request</a>
@@ -51,7 +51,7 @@
         <div class="console">
           <header class="topbar">
             <div class="brand">
-              <p id="product" class="product">patchproof</p>
+              <p id="product" class="product">BaseLine</p>
               <p class="target">Auditing <strong id="target">the target repo</strong><span id="branch"></span></p>
             </div>
 
@@ -120,13 +120,13 @@
                 <span id="todo-brief" class="todo-brief"></span>
                 <span class="todo-toggle" aria-hidden="true"></span>
               </summary>
-              <p class="todo-lead">These steps need a person. patchproof cannot do them for you.</p>
+              <p class="todo-lead">These steps need a person. BaseLine cannot do them for you.</p>
               <ol id="todo-list" class="todo-list"></ol>
             </details>
 
             <section id="empty" class="empty">
               <p>Press <strong>Run audit</strong> to scan <span id="empty-target">the target repo</span>.</p>
-              <p>For every flaw it finds, patchproof writes a test that fails on the current code, applies a minimal patch, shows the same test passing, re-runs the whole suite, the type check and the scanner, then commits the fix and opens a pull request.</p>
+              <p>For every flaw it finds, BaseLine writes a test that fails on the current code, applies a minimal patch, shows the same test passing, re-runs the whole suite, the type check and the scanner, then commits the fix and opens a pull request.</p>
             </section>
 
             <section id="cards" class="cards" aria-label="Findings"></section>
@@ -184,11 +184,11 @@
 <span class="t-green">✔</span> test suite    11 passed, 0 failed
 <span class="t-green">✔</span> type check    passed
 <span class="t-green">✔</span> rescan        0 findings remain
-<span class="t-green">✔</span> rule check    patchproof's own test for this rule passed</pre>
+<span class="t-green">✔</span> rule check    BaseLine's own test for this rule passed</pre>
             </figure>
             <figure class="panel" id="step-pr">
               <figcaption>The pull request</figcaption>
-<pre class="term"><span class="t-bold">Security: fix 4 verified findings (patchproof)</span>
+<pre class="term"><span class="t-bold">Security: fix 4 verified findings (BaseLine)</span>
 <span class="t-dim">4 commits, one per fix, risk 30 → 3</span>
 
 <span class="t-dim">The attacks, replayed</span>
@@ -215,7 +215,7 @@ Admin page     <span class="t-red">before: 200, 2 records to anyone</span>
           <li>
             <span class="onboard-num">1</span>
             <h3>Point it at your repository</h3>
-            <p>One line in <code>patchproof.config.json</code>. It must be a repository you own; patchproof checks with GitHub.</p>
+            <p>One line in <code>baseline.config.json</code>. It must be a repository you own; BaseLine checks with GitHub.</p>
           </li>
           <li>
             <span class="onboard-num">2</span>
@@ -225,7 +225,7 @@ Admin page     <span class="t-red">before: 200, 2 records to anyone</span>
           <li>
             <span class="onboard-num">3</span>
             <h3>Review and merge</h3>
-            <p>The pull request carries every test result and diff. You decide; patchproof never pushes to main.</p>
+            <p>The pull request carries every test result and diff. You decide; BaseLine never pushes to main.</p>
           </li>
         </ol>
       </div>
@@ -266,7 +266,7 @@ Admin page     <span class="t-red">before: 200, 2 records to anyone</span>
           <li>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><path d="m3.5 6 1 1 1.5-2M3.5 12h2.5M3.5 18h2.5"/></svg>
             <h3>Honest about what is left</h3>
-            <p>A leaked key stays in git history after the fix. patchproof says so, keeps the risk at 3 and lists the steps.</p>
+            <p>A leaked key stays in git history after the fix. BaseLine says so, keeps the risk at 3 and lists the steps.</p>
           </li>
         </ul>
       </div>
@@ -276,7 +276,7 @@ Admin page     <span class="t-red">before: 200, 2 records to anyone</span>
       <div class="wrap">
         <div class="heading">
           <h2>Questions</h2>
-          <p>Straight answers about what patchproof does and does not do.</p>
+          <p>Straight answers about what BaseLine does and does not do.</p>
         </div>
         <div class="faq">
           <details>
@@ -285,7 +285,7 @@ Admin page     <span class="t-red">before: 200, 2 records to anyone</span>
           </details>
           <details>
             <summary>What happens when Grok gets a fix wrong?</summary>
-            <p>The checks reject it and say why, and patchproof uses its built-in fix for that rule instead. In the recorded run, Grok's test for the secret fix was broken, so that one came from the built-in fix.</p>
+            <p>The checks reject it and say why, and BaseLine uses its built-in fix for that rule instead. In the recorded run, Grok's test for the secret fix was broken, so that one came from the built-in fix.</p>
           </details>
           <details>
             <summary>Can it push to my main branch?</summary>
@@ -293,7 +293,7 @@ Admin page     <span class="t-red">before: 200, 2 records to anyone</span>
           </details>
           <details>
             <summary>Why does the risk stop at 3 instead of 0?</summary>
-            <p>Removing a key from the code does not cancel it: it is still in the git history. patchproof cannot check that you cancelled it, so it keeps those 3 points and lists the steps to close them.</p>
+            <p>Removing a key from the code does not cancel it: it is still in the git history. BaseLine cannot check that you cancelled it, so it keeps those 3 points and lists the steps to close them.</p>
           </details>
           <details>
             <summary>Does it attack websites or other people's code?</summary>
@@ -314,7 +314,7 @@ Admin page     <span class="t-red">before: 200, 2 records to anyone</span>
         <p class="lead">Scroll up, press Run audit, and watch each fix earn its place.</p>
         <div class="actions">
           <a class="btn btn-primary" href="#console">Back to the live audit</a>
-          <a class="btn btn-secondary" href="https://github.com/paul-b-at/patchproof" target="_blank" rel="noopener">Read the code</a>
+          <a class="btn btn-secondary" href="https://github.com/paul-b-at/BaseLine" target="_blank" rel="noopener">Read the code</a>
         </div>
       </div>
     </section>
@@ -325,14 +325,14 @@ Admin page     <span class="t-red">before: 200, 2 records to anyone</span>
       <div class="footer-info">
         <a class="logo" href="#top">
           <svg class="logo-mark" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.5 3 4.3v5.2c0 4.2 3 7.6 7 9 4-1.4 7-4.8 7-9V4.3L10 1.5Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m6.6 10.2 2.3 2.3 4.6-4.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          patchproof
+          BaseLine
         </a>
         <p>A defensive security agent, built in one day for a hackathon. It runs on your computer and changes only repositories you own.</p>
       </div>
       <div class="footer-col">
         <h3>Project</h3>
         <ul>
-          <li><a href="https://github.com/paul-b-at/patchproof" target="_blank" rel="noopener">patchproof on GitHub</a></li>
+          <li><a href="https://github.com/paul-b-at/BaseLine" target="_blank" rel="noopener">BaseLine on GitHub</a></li>
           <li><a href="https://github.com/paul-b-at/leaky-shop" target="_blank" rel="noopener">leaky-shop, the demo target</a></li>
           <li><a href="https://github.com/paul-b-at/leaky-shop/pull/5" target="_blank" rel="noopener">Example pull request</a></li>
         </ul>

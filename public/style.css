@@ -1,4 +1,4 @@
-/* patchproof page and dashboard, styled after Record's dark app look and built for a projector
+/* BaseLine page and dashboard, styled after Record's dark app look and built for a projector
    seen from a few metres away. Fonts are bundled (no network). Colours carry meaning: red = failing test,
    green = passing / fixed, amber = needs a human, orange = open risk, sky = interactive / in progress. */
 

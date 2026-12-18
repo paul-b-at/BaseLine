@@ -24,7 +24,7 @@ export function Cta() {
             Back to the live audit
           </a>
           <a
-            href="https://github.com/paul-b-at/patchproof"
+            href="https://github.com/paul-b-at/BaseLine"
             target="_blank"
             rel="noopener noreferrer"
             className={buttonVariants({ variant: "outline", size: "lg" })}

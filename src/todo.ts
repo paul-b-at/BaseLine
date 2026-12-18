@@ -167,7 +167,7 @@ export async function buildTodo(input: TodoInput): Promise<TodoItem[]> {
     const rule = ruleById(f.ruleId);
     const fail = input.failures.get(f.id);
     const tried = fail?.attempts.length
-      ? ` patchproof tried ${fail.attempts.length} time${fail.attempts.length === 1 ? "" : "s"} and accepted nothing: ${fail.attempts.map((a) => `${a.source} #${a.attempt}: ${a.reason ?? "rejected"}`).join("; ")}.`
+      ? ` BaseLine tried ${fail.attempts.length} time${fail.attempts.length === 1 ? "" : "s"} and accepted nothing: ${fail.attempts.map((a) => `${a.source} #${a.attempt}: ${a.reason ?? "rejected"}`).join("; ")}.`
       : fail
         ? ` ${fail.reason}`
         : "";
@@ -180,7 +180,7 @@ export async function buildTodo(input: TodoInput): Promise<TodoItem[]> {
       findingId: f.id,
       steps: [
         ...MANUAL[f.ruleId](f).map((text) => ({ text })),
-        { text: `Write a test at ${code(rule.testFile)} that fails on the current code, then run patchproof again: the finding must be gone.` },
+        { text: `Write a test at ${code(rule.testFile)} that fails on the current code, then run BaseLine again: the finding must be gone.` },
       ],
     });
   }

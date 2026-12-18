@@ -14,11 +14,18 @@ export interface Config {
   grok: { enabled: boolean; timeoutMs: number; retries: number; maxTurns: number; model?: string; reasoningEffort?: string };
   branchPrefix: string;
   dashboardPort: number;
-  projectRoot: string; // absolute path of patchproof itself
+  projectRoot: string; // absolute path of BaseLine itself
+}
+
+// Fix branches made before the rename from patchproof to BaseLine. reset and doctor still clean them up.
+const LEGACY_BRANCH_PREFIXES = ["patchproof/fix"];
+
+export function fixBranchPrefixes(config: Config): string[] {
+  return [...new Set([config.branchPrefix, ...LEGACY_BRANCH_PREFIXES])];
 }
 
 export function loadConfig(overrides: { target?: string } = {}): Config {
-  const file = resolve(PROJECT_ROOT, "patchproof.config.json");
+  const file = resolve(PROJECT_ROOT, "baseline.config.json");
   const raw = JSON.parse(readFileSync(file, "utf8")) as Omit<Config, "projectRoot">;
   const target = overrides.target
     ? resolve(process.cwd(), overrides.target)

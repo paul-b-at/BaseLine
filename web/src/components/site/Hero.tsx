@@ -7,7 +7,7 @@ export function Hero() {
         Fix the flaw. Prove the fix.
       </h1>
       <p className="max-w-2xl text-lg text-balance text-muted-foreground">
-        patchproof finds security flaws in a repository you own, writes a test
+        BaseLine finds security flaws in a repository you own, writes a test
         that fails on each one, patches the code until that test passes, and
         opens a pull request with the evidence.
       </p>

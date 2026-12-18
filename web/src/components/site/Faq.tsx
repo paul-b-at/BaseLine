@@ -12,7 +12,7 @@ const faqs: { q: string; a: string }[] = [
   },
   {
     q: "What happens when Grok gets a fix wrong?",
-    a: "The checks reject it and say why, and patchproof uses its built-in fix for that rule instead. In the recorded run, Grok's test for the secret fix was broken, so that one came from the built-in fix.",
+    a: "The checks reject it and say why, and BaseLine uses its built-in fix for that rule instead. In the recorded run, Grok's test for the secret fix was broken, so that one came from the built-in fix.",
   },
   {
     q: "Can it push to my main branch?",
@@ -20,7 +20,7 @@ const faqs: { q: string; a: string }[] = [
   },
   {
     q: "Why does the risk stop at 3 instead of 0?",
-    a: "Removing a key from the code does not cancel it: it is still in the git history. patchproof cannot check that you cancelled it, so it keeps those 3 points and lists the steps to close them.",
+    a: "Removing a key from the code does not cancel it: it is still in the git history. BaseLine cannot check that you cancelled it, so it keeps those 3 points and lists the steps to close them.",
   },
   {
     q: "Does it attack websites or other people's code?",
@@ -40,7 +40,7 @@ export function Faq() {
           Questions
         </h2>
         <p className="text-lg text-muted-foreground">
-          Straight answers about what patchproof does and does not do.
+          Straight answers about what BaseLine does and does not do.
         </p>
       </div>
 

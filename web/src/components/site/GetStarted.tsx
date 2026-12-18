@@ -21,8 +21,8 @@ const items: { title: string; body: ReactNode }[] = [
     title: "Point it at your repository",
     body: (
       <>
-        One line in <Code>patchproof.config.json</Code>. It must be a
-        repository you own; patchproof checks with GitHub.
+        One line in <Code>baseline.config.json</Code>. It must be a
+        repository you own; BaseLine checks with GitHub.
       </>
     ),
   },
@@ -40,7 +40,7 @@ const items: { title: string; body: ReactNode }[] = [
     body: (
       <>
         The pull request carries every test result and diff. You decide;
-        patchproof never pushes to main.
+        BaseLine never pushes to main.
       </>
     ),
   },

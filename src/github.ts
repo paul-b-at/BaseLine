@@ -89,7 +89,7 @@ function reviewComment(c: EvidenceCard): string {
     "",
     `**Proof:** \`${rule.testFile}\` failed on the original code (${c.red.failed} failing) and passes here (${c.green.passed}/${c.green.total}). ` +
       `Written by ${c.source === "grok" ? "Grok Build" : "the template fallback"}` +
-      (c.oracle ? `, and it also passed patchproof's own test (${c.oracle.passed}/${c.oracle.total}).` : "."),
+      (c.oracle ? `, and it also passed BaseLine's own test (${c.oracle.passed}/${c.oracle.total}).` : "."),
   );
   if (c.residualNote) out.push("", `> [!WARNING]\n> ${c.residualNote}`);
   return out.join("\n");
@@ -122,7 +122,7 @@ function fence(text: string, lang = ""): string {
 }
 
 export function prTitle(cards: EvidenceCard[]): string {
-  return `Security: fix ${cards.length} verified finding${cards.length === 1 ? "" : "s"} (patchproof)`;
+  return `Security: fix ${cards.length} verified finding${cards.length === 1 ? "" : "s"} (BaseLine)`;
 }
 
 // Text inside a Markdown table cell.
@@ -134,7 +134,7 @@ function probeCell(r: ProbeResult): string {
   return `${r.exploited ? "🔴" : "🟢"} **${cell(r.status)}** · \`${cell(r.detail)}\``;
 }
 
-// The to-do list as tick boxes. Its text is patchproof's own, plus names and paths in code spans.
+// The to-do list as tick boxes. Its text is BaseLine's own, plus names and paths in code spans.
 function todoSection(todo: TodoItem[], riskLeft: number): string[] {
   const out = ["", `### Still to do${riskLeft > 0 ? ` (${riskLeft} risk point${riskLeft === 1 ? "" : "s"} left)` : ""}`, ""];
   out.push("Merging this pull request does not finish the job. These steps need a person; tick them off as you go.");
@@ -154,7 +154,7 @@ export function prBody(cards: EvidenceCard[], s: Omit<RunSummary, "prUrl">, fina
   out.push(`## ${productName}: ${cards.length} security fix${cards.length === 1 ? "" : "es"}, each proven by a test`);
   out.push("");
   out.push(
-    `Every fix below comes with a regression test that **failed on the original code** and **passes with the patch**. The whole existing test suite, the type check and a rescan also pass, and every Grok-written fix also passed patchproof's own independent test for its rule. Detection is rule-based, and no LLM judges the result.`,
+    `Every fix below comes with a regression test that **failed on the original code** and **passes with the patch**. The whole existing test suite, the type check and a rescan also pass, and every Grok-written fix also passed BaseLine's own independent test for its rule. Detection is rule-based, and no LLM judges the result.`,
   );
   out.push("");
   out.push(`**Risk score: ${s.riskBefore} → ${s.riskAfter}**`);
@@ -172,7 +172,7 @@ export function prBody(cards: EvidenceCard[], s: Omit<RunSummary, "prUrl">, fina
     out.push("");
     out.push("### The attacks, replayed");
     out.push("");
-    out.push("patchproof sent each attack to a local copy of this repository, once on the original code and once on this branch.");
+    out.push("BaseLine sent each attack to a local copy of this repository, once on the original code and once on this branch.");
     out.push("");
     out.push("| Attack | Before | With this PR |");
     out.push("|---|---|---|");
@@ -216,7 +216,7 @@ export function prBody(cards: EvidenceCard[], s: Omit<RunSummary, "prUrl">, fina
     out.push(fence(c.green.lines.join("\n")));
     out.push(
       `**Also verified:** ${c.suite.summary}; ${c.typecheck.summary}; ${c.rescan.summary}` +
-        (c.oracle ? `; patchproof's own independent test passed (${c.oracle.passed}/${c.oracle.total}), because Grok wrote both the fix and its test.` : "."),
+        (c.oracle ? `; BaseLine's own independent test passed (${c.oracle.passed}/${c.oracle.total}), because Grok wrote both the fix and its test.` : "."),
     );
     out.push("");
     const label = (src: string) => (src === "planted" ? "planted bad patch (demo, put there on purpose)" : src);

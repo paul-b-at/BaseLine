@@ -9,8 +9,8 @@ const columns: { title: string; links: FooterLink[] }[] = [
     title: "Project",
     links: [
       {
-        href: "https://github.com/paul-b-at/patchproof",
-        label: "patchproof on GitHub",
+        href: "https://github.com/paul-b-at/BaseLine",
+        label: "BaseLine on GitHub",
         external: true,
       },
       {
@@ -44,7 +44,7 @@ export function SiteFooter() {
         <div className="flex flex-col gap-3 md:col-span-2">
           <a href="#top" className="flex items-center gap-2 font-semibold">
             <ShieldCheck className="size-5" aria-hidden="true" />
-            patchproof
+            BaseLine
           </a>
           <p className="max-w-sm text-sm text-muted-foreground">
             A defensive security agent, built in one day for a hackathon. It

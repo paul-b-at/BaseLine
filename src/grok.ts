@@ -97,7 +97,7 @@ export async function runGrok(dir: string, f: Finding, rule: Rule, config: Confi
   if (existsSync(rulesFile)) args.push(`--rules=${readFileSync(rulesFile, "utf8")}`);
   if (config.grok.model) args.push("--model", config.grok.model);
   if (config.grok.reasoningEffort) args.push("--reasoning-effort", config.grok.reasoningEffort);
-  // When patchproof itself runs inside Grok Build, don't let the nested fix calls inherit its agent.
+  // When BaseLine itself runs inside Grok Build, don't let the nested fix calls inherit its agent.
   const env = { ...process.env };
   delete env.GROK_AGENT;
   const r = await run("grok", args, { cwd: dir, timeoutMs: config.grok.timeoutMs, env });

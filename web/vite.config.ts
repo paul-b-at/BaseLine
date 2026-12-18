@@ -3,7 +3,7 @@ import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
 import { defineConfig } from "vite"
 
-// Built into ../public-web, which `patchproof serve` serves. Fixed file names, so the
+// Built into ../public-web, which `BaseLine serve` serves. Fixed file names, so the
 // server can list exactly what it serves.
 export default defineConfig({
   plugins: [react(), tailwindcss()],

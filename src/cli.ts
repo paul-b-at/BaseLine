@@ -2,7 +2,7 @@
 import { readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { loadConfig, type Config } from "./config.ts";
+import { loadConfig, type Config, fixBranchPrefixes } from "./config.ts";
 import { Engine } from "./engine.ts";
 import { run } from "./exec.ts";
 import { githubInfo } from "./github.ts";
@@ -197,16 +197,17 @@ async function cmdServe(config: Config, flags: Record<string, string | boolean>)
   return 0;
 }
 
-// Restores the demo: closes patchproof PRs, deletes fix branches, prunes worktrees. main is never touched.
+// Restores the demo: closes BaseLine PRs, deletes fix branches, prunes worktrees. main is never touched.
 async function cmdReset(config: Config): Promise<number> {
   const repo = config.target;
+  const prefixes = fixBranchPrefixes(config);
   let problems = 0;
 
   // 1. Local, no network: leftover worktrees from aborted runs, then fix branches.
   const wt = (await run("git", ["worktree", "list", "--porcelain"], { cwd: repo })).stdout;
   const stale = wt
     .split("\n")
-    .filter((l) => l.startsWith("worktree ") && /patchproof-|pp-grokprobe|pp-speed/.test(l))
+    .filter((l) => l.startsWith("worktree ") && /baseline-|patchproof-|pp-grokprobe|pp-speed/.test(l))
     .map((l) => l.slice("worktree ".length));
   for (const dir of stale) {
     const r = await run("git", ["worktree", "remove", "--force", "--force", dir], { cwd: repo });
@@ -214,9 +215,9 @@ async function cmdReset(config: Config): Promise<number> {
   }
   await run("git", ["worktree", "prune"], { cwd: repo });
   for (const name of readdirSync(tmpdir())) {
-    if (name.startsWith("patchproof-")) rmSync(join(tmpdir(), name), { recursive: true, force: true });
+    if (name.startsWith("baseline-") || name.startsWith("patchproof-")) rmSync(join(tmpdir(), name), { recursive: true, force: true });
   }
-  const branches = (await run("git", ["branch", "--list", `${config.branchPrefix}-*`, "--format=%(refname:short)"], { cwd: repo })).stdout.split("\n").filter(Boolean);
+  const branches = (await run("git", ["branch", "--list", ...prefixes.map((p) => `${p}-*`), "--format=%(refname:short)"], { cwd: repo })).stdout.split("\n").filter(Boolean);
   let deleted = 0;
   for (const b of branches) {
     const r = await run("git", ["branch", "-D", b], { cwd: repo });
@@ -228,7 +229,7 @@ async function cmdReset(config: Config): Promise<number> {
   }
   console.log(dim(`removed ${stale.length} stale worktree(s), deleted ${deleted}/${branches.length} local fix branch(es)`));
 
-  // 2. GitHub: close open patchproof PRs, delete every remote fix branch.
+  // 2. GitHub: close open BaseLine PRs, delete every remote fix branch.
   let gh;
   try {
     gh = await githubInfo(repo);
@@ -238,7 +239,7 @@ async function cmdReset(config: Config): Promise<number> {
   }
   if (gh.owner.toLowerCase() !== gh.viewer.toLowerCase()) throw new Error(`Refusing: ${gh.nameWithOwner} is not owned by ${gh.viewer}.`);
   const list = await run("gh", ["pr", "list", "--repo", gh.nameWithOwner, "--state", "open", "--json", "number,headRefName", "--limit", "100"], { cwd: repo, timeoutMs: 30_000 });
-  const prs = (JSON.parse(list.stdout || "[]") as { number: number; headRefName: string }[]).filter((p) => p.headRefName.startsWith(config.branchPrefix));
+  const prs = (JSON.parse(list.stdout || "[]") as { number: number; headRefName: string }[]).filter((p) => prefixes.some((pre) => p.headRefName.startsWith(`${pre}-`)));
   for (const p of prs) {
     const r = await run("gh", ["pr", "close", String(p.number), "--repo", gh.nameWithOwner], { cwd: repo, timeoutMs: 60_000 });
     if (r.code === 0) console.log(green(`closed PR #${p.number} (${p.headRefName})`));
@@ -248,7 +249,7 @@ async function cmdReset(config: Config): Promise<number> {
     }
   }
   const url = `https://github.com/${gh.nameWithOwner}.git`;
-  const remote = (await run("git", ["ls-remote", "--heads", url, `${config.branchPrefix}-*`], { cwd: repo, timeoutMs: 30_000 })).stdout
+  const remote = (await run("git", ["ls-remote", "--heads", url, ...prefixes.map((p) => `${p}-*`)], { cwd: repo, timeoutMs: 30_000 })).stdout
     .split("\n")
     .map((l) => l.split("\t")[1]?.replace("refs/heads/", ""))
     .filter((b): b is string => Boolean(b));
@@ -267,19 +268,19 @@ async function cmdReset(config: Config): Promise<number> {
   return problems ? 1 : 0;
 }
 
-const HELP = `patchproof: find security flaws, patch them, prove each fix with tests, open a PR
+const HELP = `BaseLine: find security flaws, patch them, prove each fix with tests, open a PR
 
   node src/cli.ts scan [repo]                                   findings and risk score, no changes
   node src/cli.ts fix [repo] [--no-grok] [--no-pr] [--sabotage] [--record <file>]
   node src/cli.ts replay [file] [--speed N] [--sabotage]        replay a recorded run
   node src/cli.ts serve [--classic]                             dashboard on http://127.0.0.1:4317 (--classic: the plain page in public/)
-  node src/cli.ts reset [repo]                                  close patchproof PRs, delete fix branches
+  node src/cli.ts reset [repo]                                  close BaseLine PRs, delete fix branches
   node src/cli.ts doctor [repo] [--quick]                       pre-demo check: GitHub, Grok, network, clean target
 
 --sabotage first tries one deliberately wrong, labelled SQL patch, to show the checks rejecting it.
 With replay, it plays the recording of such a run (runs/demo-planted.jsonl).
 
-repo defaults to "target" in patchproof.config.json.`;
+repo defaults to "target" in baseline.config.json.`;
 
 async function main(): Promise<number> {
   const { cmd, positional, flags } = parseArgs(process.argv.slice(2));

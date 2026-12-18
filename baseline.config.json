@@ -1,5 +1,5 @@
 {
-  "productName": "patchproof",
+  "productName": "BaseLine",
   "target": "../leaky-shop",
   "app": {
     "module": "src/app.ts",
@@ -19,6 +19,6 @@
     "retries": 0,
     "maxTurns": 20
   },
-  "branchPrefix": "patchproof/fix",
+  "branchPrefix": "baseline/fix",
   "dashboardPort": 4317
 }

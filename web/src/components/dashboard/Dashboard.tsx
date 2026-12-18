@@ -27,9 +27,9 @@ export function Dashboard() {
   const [, bump] = useReducer((n: number) => n + 1, 0)
   const [running, setRunning] = useState(false)
   const [connLost, setConnLost] = useState(false)
-  const [names, setNames] = useState({ product: "patchproof", target: "the target repo" })
+  const [names, setNames] = useState({ product: "BaseLine", target: "the target repo" })
   const [recording, setRecording] = useState<string | null>(null)
-  const [mode, setMode] = useState<Mode>(() => (localStorage.getItem("patchproof.mode") === "replay" ? "replay" : "live"))
+  const [mode, setMode] = useState<Mode>(() => (localStorage.getItem("baseline.mode") === "replay" ? "replay" : "live"))
   const [grok, setGrok] = useState(true)
   const [pr, setPr] = useState(true)
   const [sabotage, setSabotage] = useState(false)
@@ -87,7 +87,7 @@ export function Dashboard() {
         try {
           handle(msg)
         } catch (err) {
-          console.error("patchproof: could not render event", msg, err)
+          console.error("BaseLine: could not render event", msg, err)
         }
       }
       source.onerror = () => {
@@ -110,7 +110,7 @@ export function Dashboard() {
 
   const chooseMode = (m: Mode) => {
     setMode(m)
-    localStorage.setItem("patchproof.mode", m)
+    localStorage.setItem("baseline.mode", m)
   }
 
   const startRun = async (forceMode?: Mode) => {
@@ -161,11 +161,10 @@ export function Dashboard() {
   return (
     <Card className="mx-auto w-full max-w-7xl">
       <CardHeader className="gap-4">
-        <CardTitle className="text-2xl">{names.product}</CardTitle>
-        <CardDescription className="text-base">
-          Auditing <strong className="text-foreground">{names.target}</strong>
+        <CardTitle className="text-xl font-normal text-muted-foreground">
+          Auditing <strong className="font-semibold text-foreground">{names.target}</strong>
           {run.branch}
-        </CardDescription>
+        </CardTitle>
         <CardAction className="text-right">
           <p className={`text-4xl font-semibold tabular-nums ${elapsed > GOAL_SECONDS ? "text-destructive" : ""}`}>
             {elapsed.toFixed(1)}
@@ -376,7 +375,7 @@ export function Dashboard() {
               </CardHeader>
               <CollapsibleContent>
                 <CardContent className="flex flex-col gap-6">
-                  <p className="text-sm text-muted-foreground">These steps need a person. patchproof cannot do them for you.</p>
+                  <p className="text-sm text-muted-foreground">These steps need a person. BaseLine cannot do them for you.</p>
                   <ol className="flex flex-col gap-6">
                     {todo.items.map((item) => (
                       <li key={item.id} className="flex flex-col gap-2">
@@ -421,7 +420,7 @@ export function Dashboard() {
                 Press <strong>Run audit</strong> to scan {names.target}.
               </p>
               <p>
-                For every flaw it finds, patchproof writes a test that fails on the current code, applies a minimal patch, shows the same test passing,
+                For every flaw it finds, BaseLine writes a test that fails on the current code, applies a minimal patch, shows the same test passing,
                 re-runs the whole suite, the type check and the scanner, then commits the fix and opens a pull request.
               </p>
             </CardContent>

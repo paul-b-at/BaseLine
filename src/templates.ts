@@ -1,4 +1,4 @@
-// Deterministic fallback fixes, plus patchproof's own reference test for each rule.
+// Deterministic fallback fixes, plus BaseLine's own reference test for each rule.
 // The fixes keep the demo independent of a model call; the reference tests double as an
 // independent oracle for Grok's patches (Grok writes its own test too, but must also pass ours).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -461,7 +461,7 @@ export function oracleTest(f: Finding, config: Config, testFile: string): string
   return ORACLES[f.ruleId](f, config, testFile);
 }
 
-// patchproof's reference test for a finding, written for the given path.
+// BaseLine's reference test for a finding, written for the given path.
 export function referenceTest(f: Finding, config: Config, testFile = ruleById(f.ruleId).testFile): string {
   return TESTS[f.ruleId](f, config, testFile);
 }

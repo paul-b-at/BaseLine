@@ -1,5 +1,5 @@
 ---
-description: How to write a minimal, test-proven security fix in a target repo (Node 24 + TypeScript + Express). patchproof passes this text to Grok with --rules for every fix. Not for developing patchproof itself.
+description: How to write a minimal, test-proven security fix in a target repo (Node 24 + TypeScript + Express). BaseLine passes this text to Grok with --rules for every fix. Not for developing BaseLine itself.
 globs: test/security/**/*.test.ts,src/middleware/**/*.ts
 alwaysApply: false
 ---
