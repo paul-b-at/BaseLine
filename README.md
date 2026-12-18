@@ -79,7 +79,7 @@ node src/cli.ts reset [repo]                                  # close patchproof
 
 - **Interactive:** start `grok` in the patchproof folder and trust the folder when asked. Open `/agents`, pick `patchproof`, and type `audit this repo`.
 - **By flag:** `grok --agent patchproof` is the documented flag. Grok Build 2.0.21's background service refuses it ("does not support --agent yet"), so on that version use one of the other two ways.
-- **Headless, one shot:** pass the agent's instructions as rules and give it only the shell and read tools:
+- **Headless, one shot (tested):** pass the agent's instructions as rules and give it only the shell and read tools. Asked to scan, Grok ran `node src/cli.ts scan`, reported the four findings and offered to fix them without changing anything:
 
 ```sh
 grok -p "audit and fix this repo" \
